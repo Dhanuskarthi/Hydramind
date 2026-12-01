@@ -283,36 +283,30 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
     Interactive custom scenario simulation prediction.
     Ensemble blends LSTM temporal intensity + XGBoost terrain spatial classifier.
     """
-    try:
-        daily_rain = [req.rainfall_24h_mm / 7.0] * 7
-        lstm_risk = float(lstm.predict_simple(daily_rain, soil_moisture=req.soil_moisture_pct))
-    except Exception:
-        lstm_risk = min(1.0, max(0.0, (req.rainfall_24h_mm / 250.0) * 0.7 + (req.soil_moisture_pct / 100.0) * 0.3))
-
-    try:
-        import pandas as pd
-        feature_df = pd.DataFrame([{
-            "dist_to_river_m": req.dist_to_river_m,
-            "dist_to_drain_m": req.dist_to_river_m * 0.8,
-            "drainage_density": 0.5,
-            "building_density": req.urban_density_pct * 0.4,
-            "road_density": req.urban_density_pct * 0.2,
-            "elevation_m": req.elevation_m,
-            "slope_deg": req.slope_deg,
-            "rainfall_current_rainfall_mm": req.rainfall_24h_mm,
-            "rainfall_soil_moisture_pct": req.soil_moisture_pct,
-            "soil_clay_pct": 30.0,
-            "soil_sand_pct": 40.0,
-            "soil_permeability": 0.5,
-        }])[FEATURE_COLUMNS]
-        xgb_proba = float(xgb_predictor.predict_proba(feature_df)[0])
-    except Exception:
-        river_risk = max(0.0, 1.0 - (req.dist_to_river_m / 2000.0))
-        soil_risk = (req.soil_moisture_pct / 100.0) ** 1.5
-        rain_risk = min(1.0, req.rainfall_24h_mm / 250.0)
-        xgb_proba = min(1.0, 0.35 * river_risk + 0.30 * soil_risk + 0.25 * rain_risk + 0.10 * (req.urban_density_pct / 100.0))
-
     import numpy as np
+    import pandas as pd
+
+    daily_rain = [req.rainfall_24h_mm / 7.0] * 7
+    lstm_risk = float(lstm.predict_simple(daily_rain, soil_moisture=req.soil_moisture_pct))
+    lstm_source = "lstm" if lstm.is_loaded else "heuristic"
+
+    feature_df = pd.DataFrame([{
+        "dist_to_river_m": req.dist_to_river_m,
+        "dist_to_drain_m": req.dist_to_river_m * 0.8,
+        "drainage_density": 0.5,
+        "building_density": req.urban_density_pct * 0.4,
+        "road_density": req.urban_density_pct * 0.2,
+        "elevation_m": req.elevation_m,
+        "slope_deg": req.slope_deg,
+        "rainfall_current_rainfall_mm": req.rainfall_24h_mm,
+        "rainfall_soil_moisture_pct": req.soil_moisture_pct,
+        "soil_clay_pct": 30.0,
+        "soil_sand_pct": 40.0,
+        "soil_permeability": 0.5,
+    }])[FEATURE_COLUMNS]
+    xgb_proba = float(xgb_predictor.predict_proba(feature_df)[0])
+    xgb_source = "xgboost" if xgb_predictor.is_loaded else "heuristic"
+
     LSTM_WEIGHT = 0.35
     XGB_WEIGHT = 0.65
     blended_risk = float(np.clip(LSTM_WEIGHT * lstm_risk + XGB_WEIGHT * xgb_proba, 0.0, 1.0))
@@ -322,7 +316,7 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
 
     if blended_risk >= 0.85:
         risk_level = "CRITICAL"
-        action = "Immediate evacuation. Sound warning sirens. Close ghat routes."
+        action = "Immediate evacuation recommended (prototype advisory)."
     elif blended_risk >= 0.65:
         risk_level = "HIGH"
         action = "High flood alert. Preposition rescue teams and monitor bridges."
@@ -331,20 +325,27 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
         action = "Precautionary watch. Clear drainage blockages."
     elif blended_risk >= 0.25:
         risk_level = "LOW"
-        action = "Normal alert. Stable runoff conditions."
+        action = "Normal advisory. Monitor rainfall."
     else:
         risk_level = "MINIMAL"
-        action = "Minimal hazard. Baseline safe terrain."
+        action = "Minimal hazard. Baseline conditions."
 
     est_depth = round(blended_risk * max(0.2, 1.0 - req.slope_deg / 60.0) * 3.2, 2)
     time_to_surge = round(max(0.8, 5.0 - blended_risk * 3.5), 1)
 
     return {
+        "source": xgb_source,
+        "model_sources": {
+            "xgboost": xgb_source,
+            "lstm": lstm_source,
+        },
         "flood_probability": round(blended_risk, 3),
         "risk_level": risk_level,
         "landslide_susceptibility": round(landslide_risk, 3),
         "estimated_inundation_m": est_depth,
         "time_to_surge_hours": time_to_surge,
+        "indicative_estimate_fields": ["estimated_inundation_m", "time_to_surge_hours", "landslide_susceptibility"],
+        "indicative_estimate_note": "indicative estimate (empirical formula, not 2D hydrodynamic routing)",
         "ensemble_breakdown": {
             "lstm_temporal_risk": round(lstm_risk, 3),
             "xgboost_spatial_risk": round(xgb_proba, 3),

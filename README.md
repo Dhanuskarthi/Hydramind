@@ -1,8 +1,8 @@
 <div align="center">
 
 # 🌊 HydraMind
-### Autonomous Hyper-Local Flood & Landslide Disaster Intelligence Engine
-**Sub-150m Resolution • Real-Time Dual-Stream Neural Ensemble • Instant Civil Defense EOC**
+### District-Scale Flood & Landslide Risk Mapping Prototype
+**Adaptive Vector Grid • Dual-Stream Ensemble (Keras LSTM + XGBoost) • FastAPI + React/Leaflet**
 
 [![Render Deployment](https://img.shields.io/badge/Render-Deployed%20Live-46E3B7?style=for-the-badge&logo=render&logoColor=white)](https://hydramind.onrender.com)
 [![Vercel Deployment](https://img.shields.io/badge/Vercel-Ready%20to%20Deploy-black?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com)
@@ -35,25 +35,27 @@ Traditional flood models fail frontline emergency workers because:
 2. **They suffer from 6-to-12 hour processing latency**, arriving long after bridges are swept away.
 3. **They offer static probability maps** with no actionable civil defense routing or interactive scenario simulation.
 
-**HydraMind** solves this with an autonomous, village-level disaster intelligence command center. By fusing open-access satellite radar, digital elevation models (SRTM DEM), live atmospheric telemetry, and open street hydrology with a **dual-stream neural ensemble (LSTM + XGBoost + U-Net)**, HydraMind delivers:
-* **150-meter hyper-local risk grids** computed in sub-seconds.
-* **0.05-second instant cold start** with pre-cached high-fidelity baseline intelligence.
-* **Pulsating visual hazard alerts** and animated radar beacons that highlight active danger areas.
-* **Custom AI Scenario Predictor** enabling district collectors and responders to simulate cloudburst scenarios on the fly.
-* **Automated Standard Operating Procedures (SOPs)** and nearest-safe-haven evacuation routing.
+**HydraMind** is a research prototype for district-level flood and landslide risk mapping. By combining open-access terrain/hydrology layers (SRTM DEM, OpenStreetMap) and live weather telemetry (Open-Meteo, RainViewer) with an ensemble of **Keras LSTM** (temporal rainfall trend) + **XGBoost** (spatial terrain susceptibility) + optional **PyTorch U-Net** (satellite inundation mask, disabled when `unet.pt` is absent), HydraMind provides:
+* **Adaptive vector risk grids** (`150m` target cell size, scaled dynamically on large districts to stay within 512 MB free-tier memory).
+* **Immediate initial render** via a pre-seeded demo baseline (`baselineData.js`) while live backend predictions load asynchronously.
+* **Animated danger overlays** highlighting `HIGH` and `CRITICAL` risk cells.
+* **Custom Scenario Predictor** (`POST /api/v1/predict/custom`) for testing rainfall, slope, soil moisture, and river-distance sensitivity.
+* **Honest model observability** (`GET /api/v1/model-status`) surfaced in the UI footer.
+
+> ⚠️ **Research Prototype Disclaimer**: Training labels in `ml_models/nilgiris_landslide_dataset.xlsx` and `xgb_training_data.csv` are synthetic/illustrative proxies rather than verified GSI/NDMA field records. Do not use this prototype for real emergency decisions; follow official IMD, NDMA, and District Administration advisories.
 
 ---
 
-## 🏆 Why HydraMind Wins
+## 📊 Measured Model Performance & Benchmarks
 
-| Traditional Flood Forecasting | HydraMind Emergency Operations Center (EOC) |
-|---|---|
-| **Macro Regional Scale** ($10 - 25\text{ km}$ resolution) | **Micro Hyper-Local Scale** ($150\text{ m}$ adaptive grid cells) |
-| **Hours of Computation Delay** on supercomputers | **Sub-Second Real-Time Neural Inference** ($< 25\text{ ms}$) |
-| **Static Risk Reports** requiring manual interpretation | **Pulsing Visual Danger Beacons** & dynamic danger zone warnings |
-| **Single-Parameter Reliance** (often rainfall only) | **Multimodal Late Fusion**: Rain + Soil Moisture + Slope + River Proximity + Elevation + Building Density |
-| **No Simulation Capability** (reactive only) | **Interactive What-If Predictor** for immediate disaster simulation |
-| **Proprietary Expensive Sensor Networks** | **100% Free & Open-Source Data Ingestion** (IMD, NASA GPM, SRTM, OSM) |
+All metrics below are generated reproducibly by [`ml_models/evaluate_and_train.py`](ml_models/evaluate_and_train.py) and logged in [`docs/metrics.md`](docs/metrics.md):
+
+| Benchmark | Measured Result | Notes |
+|---|---|---|
+| **XGBoost Spatial CV** (`GroupKFold`, 4 Nilgiris zones) | **ROC-AUC `0.846`**, **PR-AUC `0.669`**, **F1 `0.590`** | Evaluated on synthetic Nilgiris proxy labels (300–2,637 m elevation), holding out entire geographic zones |
+| **Temporal LSTM Only** (`n=76` test sequences, 11 positives) | **F1 `0.286`**, **ROC-AUC `0.663`** | Repositioned as a temporal rainfall-trend component rather than a standalone predictor |
+| **Ensemble (`0.35 LSTM + 0.65 XGBoost`)** | **F1 `0.552`**, **ROC-AUC `0.913`**, **PR-AUC `0.772`** | Outperforms IMD rain threshold (`F1 0.429`), LSTM-only (`0.286`), and XGBoost-only (`0.529`) on the ablation split |
+| **CPU Inference Latency** (measured local) | **LSTM `1.23 ms`**, **XGBoost (1 cell) `3.21 ms`**, **XGBoost (500 cells) `4.27 ms`** | Excludes uncached external OSM/DEM/Open-Meteo HTTP calls |
 
 ---
 
@@ -99,8 +101,8 @@ Traditional flood models fail frontline emergency workers because:
   * **Cyclone Michaung Chennai (2023)**: Urban drainage gridlock.
   * **Kerala Mountain Floods (2018)**: Reservoir discharge & massive debris flows.
 
-### 6. 🚀 Sub-0.05s Cold Start (Zero Render Lag)
-* Eliminates the traditional 2-minute cloud cold-start delay by pairing an instant pre-cached baseline dataset (`baselineData.js`) with asynchronous backend polling.
+### 6. ⚡ Immediate Baseline Render (Cold-Start Mitigation)
+* Displays a pre-seeded Nilgiris sample dataset (`baselineData.js`) immediately on page load while live backend requests complete in the background.
 
 ---
 
@@ -129,8 +131,8 @@ flowchart TD
     subgraph GIS["4. Spatial Fusion & Decision Engine"]
         D1["FloodRiskFusion\n(Spatial Intersects & Impact Overlay)"]
         D2["DecisionEngine\n(P95 District Severity Score)"]
-        D3["Evacuation Router\n(Dijkstra / NetworkX Safe Paths)"]
-        D4["Automated Siren & Alert Dispatch"]
+        D3["Evacuation Router\n(Nearest Safe Shelter Heuristic)"]
+        D4["Alert Drafting (Dispatch Integration Planned)"]
     end
 
     subgraph OUTPUT["5. Command Delivery"]
@@ -156,14 +158,14 @@ HydraMind avoids monolithic black-box models by using **late decision-level fusi
 ├──────────────────┬────────────────────────────┬─────────────────────────────┤
 │ Model            │ Input Dimensions           │ Primary Operational Role    │
 ├──────────────────┼────────────────────────────┼─────────────────────────────┤
-│ 1. PyTorch LSTM  │ Past 24-72h precipitation  │ WHEN: Temporal rainfall     │
-│    Forecaster    │ sequence + hourly rate     │ accumulation & cloudbursts  │
+│ 1. Keras LSTM    │ Past 7-day precipitation   │ WHEN: Temporal rainfall     │
+│    Forecaster    │ sequence + soil moisture   │ trend component (NumPy/h5py)│
 ├──────────────────┼────────────────────────────┼─────────────────────────────┤
 │ 2. XGBoost       │ Rain forecast + DEM slope  │ HOW LIKELY: Cell-by-cell    │
-│    Classifier    │ + river dist + soil clay%  │ flood & landslide risk (0-1)│
+│    Classifier    │ + river dist + soil clay%  │ flood susceptibility (0-1)  │
 ├──────────────────┼────────────────────────────┼─────────────────────────────┤
-│ 3. PyTorch U-Net │ Sentinel-1 SAR imagery     │ WHERE: Ground-truth pixel   │
-│    Segmentor     │ (VV/VH bands) + DEM mask   │ water surface delineation   │
+│ 3. PyTorch U-Net │ Sentinel-1 SAR imagery     │ WHERE: Optional pixel mask  │
+│    Segmentor     │ (VV/VH bands) + DEM mask   │ (fallback when unet.pt N/A) │
 └──────────────────┴────────────────────────────┴─────────────────────────────┘
 ```
 
@@ -244,10 +246,10 @@ curl -X POST "http://localhost:8000/api/v1/predict/custom" \
 ```
 Frontend:            React 18  •  Leaflet / React-Leaflet  •  Vite  •  Custom CSS HUD
 Backend:             FastAPI  •  Uvicorn  •  Pydantic v2  •  Asyncio
-AI / ML:             PyTorch (LSTM, U-Net)  •  XGBoost  •  Scikit-Learn  •  NumPy  •  Pandas
+AI / ML:             Keras LSTM (NumPy/h5py runtime)  •  XGBoost  •  Scikit-Learn  •  PyTorch U-Net (optional)
 Geospatial (GIS):    GeoPandas  •  Shapely  •  OSMnx  •  Rasterio  •  PyProj
-Data Ingestion:      Open-Meteo  •  NASA GPM  •  RainViewer  •  OpenTopography  •  SoilGrids
-DevOps / Cloud:      Docker  •  Render Web Services  •  PostgreSQL / PostGIS  •  Redis
+Data Ingestion:      Open-Meteo  •  RainViewer  •  OpenTopography  •  SoilGrids
+DevOps / Cloud:      Docker  •  Render Web Services  •  Vercel
 ```
 
 ---
@@ -340,7 +342,7 @@ The Nilgiris was selected as the flagship deployment benchmark due to its extrem
   * **Kallar Basin**: Low-elevation river backflow affecting agricultural settlements.
   * **Ooty Lake Depression**: Urban impervious runoff creating rapid street water stagnation.
   * **Kotagiri Slopes**: Tea plantation soil slip and mud debris flows.
-* **Impact**: HydraMind successfully segments the district into 148 critical operational units, prioritizing civil defense deployments to Kallar and Coonoor within milliseconds.
+* **Prototype Coverage**: Segments the district into an adaptive spatial grid (`baselineData.js` includes 148 sample cells for instant preview) and ranks priority settlements using `DecisionEngine`.
 
 ---
 

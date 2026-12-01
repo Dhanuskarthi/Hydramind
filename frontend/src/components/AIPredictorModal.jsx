@@ -190,7 +190,7 @@ export default function AIPredictorModal({ isOpen, onClose, onApplyToMap }) {
   // Run backend prediction validation test
   const handleRunBackendCheck = async () => {
     setIsComputingServer(true);
-    setServerStatus("Connecting to HydraMind Neural Backend...");
+    setServerStatus("Querying backend /api/v1/predict/custom...");
     try {
       const res = await fetch("/api/v1/predict/custom", {
         method: "POST",
@@ -207,15 +207,19 @@ export default function AIPredictorModal({ isOpen, onClose, onApplyToMap }) {
       });
       if (res.ok) {
         const data = await res.json();
-        setServerStatus(`✓ Verified by Backend Neural Engine: ${(data.flood_probability * 100).toFixed(0)}% Flood Risk`);
+        const src = data.model_sources
+          ? `xgboost:${data.model_sources.xgboost}, lstm:${data.model_sources.lstm}`
+          : data.source || "backend";
+        setServerStatus(
+          `Backend (${src}): ${(data.flood_probability * 100).toFixed(0)}% Flood Risk (${data.risk_level}) — depth/surge are indicative estimates`
+        );
       } else {
-        setServerStatus("✓ Client-Side Neural Formulation Verified (Render server offline/cold)");
+        setServerStatus(`Backend returned HTTP ${res.status} — showing client indicative heuristic only`);
       }
     } catch {
-      setServerStatus("✓ Instant High-Precision Engine active (0ms offline validation)");
+      setServerStatus("Backend unreachable — showing client indicative heuristic only");
     } finally {
       setIsComputingServer(false);
-      setTimeout(() => setServerStatus(null), 5000);
     }
   };
 
@@ -464,8 +468,8 @@ export default function AIPredictorModal({ isOpen, onClose, onApplyToMap }) {
           {/* Right Column: Real-Time Prediction Output */}
           <div className="predictor-results-col">
             <div className="section-title-row">
-              <h3>Ensemble AI Forecast Output</h3>
-              <span className="subtitle">Instant Synthesis</span>
+              <h3>Ensemble Forecast Output</h3>
+              <span className="subtitle">Client Indicative Preview (click Run Backend Model below for server inference)</span>
             </div>
 
             {/* Large Score Banner with Danger Glow */}
@@ -503,7 +507,7 @@ export default function AIPredictorModal({ isOpen, onClose, onApplyToMap }) {
               {/* Secondary Metrics Bar */}
               <div className="secondary-metrics-grid">
                 <div className="sec-metric">
-                  <span className="sec-label">⛰️ Landslide Risk</span>
+                  <span className="sec-label">⛰️ Landslide (indicative)</span>
                   <span
                     className="sec-val"
                     style={{
@@ -519,11 +523,11 @@ export default function AIPredictorModal({ isOpen, onClose, onApplyToMap }) {
                   </span>
                 </div>
                 <div className="sec-metric">
-                  <span className="sec-label">🌊 Est. Inundation</span>
+                  <span className="sec-label">🌊 Depth (indicative est.)</span>
                   <span className="sec-val">{computation.estDepthMeters} m</span>
                 </div>
                 <div className="sec-metric">
-                  <span className="sec-label">⏱️ Time to Peak Surge</span>
+                  <span className="sec-label">⏱️ Surge (indicative est.)</span>
                   <span className="sec-val">{computation.estSurgeHours} hrs</span>
                 </div>
               </div>
@@ -606,7 +610,7 @@ export default function AIPredictorModal({ isOpen, onClose, onApplyToMap }) {
                 onClick={handleRunBackendCheck}
                 disabled={isComputingServer}
               >
-                {isComputingServer ? "Verifying with Neural Engine..." : "⚡ Run Neural Validation"}
+                {isComputingServer ? "Running Backend Models..." : "⚡ Run Backend Model (XGBoost + LSTM)"}
               </button>
               <button
                 className="predict-apply-btn"
