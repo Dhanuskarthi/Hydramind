@@ -4,28 +4,32 @@
  * seamlessly refreshed when live backend responses arrive.
  */
 
+const DEMO_SAMPLE_TIMESTAMP = "2026-01-01T00:00:00Z";
+
 export const NILGIRIS_BASELINE_ALERTS = [
   {
-    id: "alert-nlg-01",
+    id: "demo-alert-nlg-01",
+    is_demo: true,
     district: "The Nilgiris",
     severity: "CRITICAL",
     category: "FLASH_FLOOD_LANDSLIDE",
-    headline: "FLASH FLOOD & DEBRIS FLOW WARNING — Coonoor & Kallar Valleys",
-    description: "Sustained rainfall exceeding 140mm coupled with 84% soil moisture saturation has triggered critical slope instability and riverbed overflow. Immediate precautionary evacuation active for low-lying settlements.",
-    timestamp: new Date().toISOString(),
+    headline: "[DEMO / SAMPLE DATA] Simulated Flash Flood & Debris Flow Scenario — Coonoor & Kallar",
+    description: "Illustrative sample alert for UI demonstration only (not a live emergency). Sustained rainfall exceeding 140mm coupled with 84% soil moisture saturation.",
+    timestamp: DEMO_SAMPLE_TIMESTAMP,
     affected_zones: ["Coonoor Gorge", "Kallar Basin", "Burliyar Ghat", "Ketti Valley"],
-    action_required: "Evacuate to nearest designated municipal shelter on elevated ground.",
+    action_required: "Sample scenario only — follow official IMD/NDMA/district administration alerts.",
   },
   {
-    id: "alert-nlg-02",
+    id: "demo-alert-nlg-02",
+    is_demo: true,
     district: "The Nilgiris",
     severity: "HIGH",
     category: "ROAD_BLOCKAGE",
-    headline: "HIGH RISK — Coonoor-Mettupalayam Ghat Corridor Obstructed",
-    description: "Multiple mud slips reported between KM 14 and KM 22. Emergency transit only; civilian traffic diverted via Kotagiri road.",
-    timestamp: new Date().toISOString(),
+    headline: "[DEMO / SAMPLE DATA] Simulated Ghat Corridor Obstruction Scenario",
+    description: "Illustrative sample alert for UI demonstration only (not a live road closure).",
+    timestamp: DEMO_SAMPLE_TIMESTAMP,
     affected_zones: ["NH-181 Coonoor Ghat", "Marapallam"],
-    action_required: "Avoid travel along steep river-adjacent roads.",
+    action_required: "Sample scenario only.",
   },
 ];
 
@@ -150,8 +154,10 @@ export const NILGIRIS_BASELINE_DATA = {
     district: "The Nilgiris",
     grid_size_m: 150,
     total_cells: 148,
+    is_demo: true,
+    data_source: "demo_baseline",
     models_used: ["LSTM Time-Series", "XGBoost Classifier", "U-Net Satellite SAR"],
-    timestamp: new Date().toISOString(),
+    timestamp: DEMO_SAMPLE_TIMESTAMP,
   },
 };
 

@@ -70,6 +70,8 @@ export default function MapView({
   center = [11.4064, 76.6932],
   zoom = 11,
   riskData,
+  isDemoData = true,
+  lastUpdated = null,
   district = "Nilgiris",
   onLocationSelect,
   onSearchSubmit,
@@ -240,6 +242,28 @@ export default function MapView({
           </button>
         </div>
       </header>
+
+      {/* ── Persistent Safety Disclaimer & Demo/Data-Age Banner ── */}
+      <div className={`safety-status-banner ${isDemoData ? "is-demo" : "is-live"}`}>
+        {isDemoData ? (
+          <span className="safety-badge-demo">DEMO / SAMPLE DATA – not real alerts</span>
+        ) : (
+          <span className="safety-badge-live">
+            LIVE API • last updated{" "}
+            {lastUpdated
+              ? new Date(lastUpdated).toLocaleTimeString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+                }) + " IST"
+              : "just now"}
+          </span>
+        )}
+        <span className="safety-disclaimer-text">
+          Research prototype. Not an official warning system. Follow IMD/NDMA/district administration alerts.
+        </span>
+      </div>
 
       {/* ── Search Bar (Top Left below Header) ── */}
       <WindySearch

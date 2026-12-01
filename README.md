@@ -94,12 +94,13 @@ All metrics below are generated reproducibly by [`ml_models/evaluate_and_train.p
   * **MINIMAL ($< 25\%$)**: Safe elevated terrain. No active hazard.
 * Live danger blinking status and dynamic gradient bars for Rainfall (`mm/h`), Wind (`km/h`), and Soil Moisture (`%`).
 
-### 5. 🛰️ Historical Satellite Inundation Archive
-* Direct integration with historical radar records:
-  * **The Nilgiris Ghats Deluge (2024)**: Extreme slope runoff & rail line breach.
-  * **Assam Brahmaputra Basin (2024)**: Wide-area river flood plain overflow.
-  * **Cyclone Michaung Chennai (2023)**: Urban drainage gridlock.
-  * **Kerala Mountain Floods (2018)**: Reservoir discharge & massive debris flows.
+### 5. 🛰️ Historical Flood Reference Archive (Illustrative Overlays)
+* Curated reference records citing ISRO Bhuvan, GSI Bhukosh, ESA Copernicus EMS, and NASA Earthdata (with illustrative map polygons):
+  * **The Nilgiris Cloudburst & Landslides (Nov 2009)**: Cartosat-1 / IRS-P6 reference (pre-Sentinel-1 era).
+  * **Chennai Historic Floods (Dec 2015)**: Sentinel-1A SAR / ESA Copernicus reference.
+  * **Kerala Great Deluge (Aug 2018)**: Copernicus EMS (EMSR304) / ISRO Bhuvan reference.
+  * **Assam Brahmaputra Inundation (July 2020)**: ISRO Bhuvan DMSP / Sentinel-1 reference.
+  * **Yamuna Delhi Floods (July 2023)**: Sentinel-1B / Sentinel-2 reference.
 
 ### 6. ⚡ Immediate Baseline Render (Cold-Start Mitigation)
 * Displays a pre-seeded Nilgiris sample dataset (`baselineData.js`) immediately on page load while live backend requests complete in the background.
@@ -235,8 +236,9 @@ curl -X POST "http://localhost:8000/api/v1/predict/custom" \
 | `GET` | `/api/v1/current-conditions/{lat}/{lon}`| Point-level live weather, wind vector & soil saturation |
 | `GET` | `/api/v1/infrastructure-risk?lat=&lon=` | Lifeline assets (hospitals, schools, fire stations) at risk |
 | `GET` | `/api/v1/evacuation-route?village={v}` | Graph-computed shortest safe route to nearest relief shelter |
-| `GET` | `/api/v1/alerts` | Active emergency alerts and priority rankings |
-| `POST` | `/api/v1/alerts/send` | Dispatch emergency civil protection broadcast |
+| `GET` | `/api/v1/model-status` | Reports `loaded` vs `fallback` status for XGBoost, LSTM, and U-Net |
+| `GET` | `/api/v1/alerts` | Drafted alerts stored in memory |
+| `POST` | `/api/v1/alerts/send` | Alert drafting (requires `X-API-Key`, rate-limited; dispatch integration planned) |
 | `GET` | `/api/v1/villages/{district}` | Village-by-village population exposure & risk scores |
 
 ---

@@ -1,11 +1,11 @@
 """
-/api/v1/historical-satellites — Historical Satellite Flood Datasets (India)
-==========================================================================
-Provides curated open satellite flood observations for major Indian flood events
-(Sentinel-1 SAR C-Band, ISRO Bhuvan DMSP, NASA GPM Earthdata).
+/api/v1/historical-satellites — Historical Flood Datasets (India)
+=================================================================
+Provides curated reference metadata for major Indian flood/landslide events
+citing ISRO Bhuvan, GSI Bhukosh, ESA Copernicus EMS, and NASA Earthdata.
 
-Allows users to select historical satellite flood data, load the Sentinel-1 SAR
-inundation masks, and execute prototype AI inference (XGBoost + U-Net + LSTM).
+NOTE: The GeoJSON `inundation_polygons` in this prototype are illustrative
+approximations for map visualization, not raw satellite-derived vector masks.
 """
 from datetime import datetime, timezone
 from typing import Dict, Any
@@ -22,15 +22,18 @@ SATELLITE_EVENTS: Dict[str, Dict[str, Any]] = {
         "date": "2009-11-09",
         "center": {"lat": 11.4064, "lon": 76.6932, "zoom": 11},
         "satellite": {
-            "sensor": "Sentinel-1 SAR C-Band / Cartosat-1 DEM",
+            "sensor": "ISRO Cartosat-1 DEM & IRS-P6 LISS-IV (pre-Sentinel-1 era)",
             "provider": "ISRO Bhuvan / GSI Bhukosh Open Data",
-            "resolution": "10m Terrain & Inundation Analysis",
+            "resolution": "2.5m–5.8m Optical & DEM Reference",
             "pass_date": "2009-11-10T04:30:00Z",
             "flood_extent_sqkm": 185.4,
             "affected_pop_est": 220000,
             "download_url": "https://bhuvan.nrsc.gov.in/",
-            "licence": "Open Access / ISRO Bhuvan",
+            "secondary_source": "https://bhukosh.gsi.gov.in/",
+            "licence": "Open Access / ISRO Bhuvan & GSI Bhukosh",
         },
+        "polygons_type": "illustrative",
+        "polygons_note": "Hand-drawn illustrative polygons for prototype visualization; not raw satellite vector masks.",
         "rainfall_max_mm": 315.0,
         "soil_moisture_pct": 96.8,
         "description": "Extreme torrential cloudburst triggering major debris flows, slope failures, and inundation across Coonoor, Kotagiri, and Ooty valleys.",
@@ -267,17 +270,23 @@ async def list_historical_satellites():
             "provider": v["satellite"]["provider"],
             "flood_extent_sqkm": v["satellite"]["flood_extent_sqkm"],
             "rainfall_max_mm": v["rainfall_max_mm"],
+            "polygons_type": v.get("polygons_type", "illustrative"),
         }
         for k, v in SATELLITE_EVENTS.items()
     ]
 
 @router.get("/historical-satellites/{event_id}")
 async def get_historical_satellite_event(event_id: str):
-    """Returns full satellite dataset + GeoJSON inundation mask for prototype AI inference."""
+    """Returns historical event metadata + illustrative GeoJSON polygons for prototype visualization."""
     if event_id not in SATELLITE_EVENTS:
         raise HTTPException(status_code=404, detail=f"Satellite event '{event_id}' not found.")
     
-    event = SATELLITE_EVENTS[event_id]
+    event = dict(SATELLITE_EVENTS[event_id])
+    event.setdefault("polygons_type", "illustrative")
+    event.setdefault(
+        "polygons_note",
+        "Illustrative polygons for prototype visualization; download raw masks from the cited provider URL.",
+    )
     return {
         "status": "success",
         "event": event,

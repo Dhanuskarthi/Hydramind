@@ -56,23 +56,25 @@ class OSMService:
             return result
         except Exception as exc:  # noqa: BLE001
             logger.warning("OSM fetch failed for %s: %s", place_name, exc)
-            # Create synthetic fallback boundary for Nilgiris or general place so pipeline never crashes
-            from shapely.geometry import box
+            # Never substitute another city's geography when OSM fails for a non-Nilgiris district.
             if "nilgiri" in cache_key:
+                from shapely.geometry import box
+
                 fb = gpd.GeoDataFrame(geometry=[box(76.55, 11.28, 76.90, 11.55)], crs="EPSG:4326")
-            else:
-                fb = gpd.GeoDataFrame(geometry=[box(80.15, 12.95, 80.30, 13.15)], crs="EPSG:4326")
-            fallback_res = {
-                "boundary": fb,
-                "rivers": gpd.GeoDataFrame(geometry=[]),
-                "drainage": gpd.GeoDataFrame(geometry=[]),
-                "buildings": gpd.GeoDataFrame(geometry=[]),
-                "roads": gpd.GeoDataFrame(geometry=[]),
-                "hospitals": gpd.GeoDataFrame(geometry=[]),
-                "shelters": gpd.GeoDataFrame(geometry=[]),
-            }
-            self._cache[cache_key] = fallback_res
-            return fallback_res
+                fallback_res = {
+                    "boundary": fb,
+                    "rivers": gpd.GeoDataFrame(geometry=[]),
+                    "drainage": gpd.GeoDataFrame(geometry=[]),
+                    "buildings": gpd.GeoDataFrame(geometry=[]),
+                    "roads": gpd.GeoDataFrame(geometry=[]),
+                    "hospitals": gpd.GeoDataFrame(geometry=[]),
+                    "shelters": gpd.GeoDataFrame(geometry=[]),
+                    "data_unavailable": True,
+                    "fallback_reason": "OSM Overpass unavailable; using Nilgiris bounding box without live OSM layers",
+                }
+                self._cache[cache_key] = fallback_res
+                return fallback_res
+            return None
 
     @staticmethod
     def _safe_features(place_name: str, tags: dict):

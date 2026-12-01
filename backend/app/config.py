@@ -22,6 +22,7 @@ class Settings:
     OPENTOPOGRAPHY_API_KEY: str = os.getenv("OPENTOPOGRAPHY_API_KEY", "")
     SENTINEL_HUB_CLIENT_ID: str = os.getenv("SENTINEL_HUB_CLIENT_ID", "")
     SENTINEL_HUB_CLIENT_SECRET: str = os.getenv("SENTINEL_HUB_CLIENT_SECRET", "")
+    ALERT_API_KEY: str = os.getenv("ALERT_API_KEY", "")
 
     ALLOWED_ORIGINS: list = os.getenv(
         "ALLOWED_ORIGINS", "http://localhost:3000"

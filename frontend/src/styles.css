@@ -2504,3 +2504,60 @@ body, html, #root {
   border: 1px solid rgba(148, 163, 184, 0.35);
   color: #94a3b8;
 }
+
+/* ── Persistent Safety Disclaimer & Demo Banner ── */
+.safety-status-banner {
+  position: absolute;
+  top: 52px;
+  left: 0;
+  right: 0;
+  z-index: 1240;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 4px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  backdrop-filter: blur(12px);
+}
+
+.safety-status-banner.is-demo {
+  background: rgba(180, 83, 9, 0.92);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fef3c7;
+}
+
+.safety-status-banner.is-live {
+  background: rgba(10, 15, 29, 0.9);
+  border-bottom: 1px solid rgba(16, 185, 129, 0.35);
+  color: #cbd5e1;
+}
+
+.safety-badge-demo {
+  background: #fef3c7;
+  color: #78350f;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-weight: 800;
+  font-size: 10px;
+  letter-spacing: 0.3px;
+}
+
+.safety-badge-live {
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #34d399;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 10px;
+}
+
+.safety-disclaimer-text {
+  opacity: 0.95;
+}
+
+.w-search-area {
+  top: 84px !important;
+}

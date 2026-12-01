@@ -33,6 +33,8 @@ export default function App() {
   // Instant Zero-Delay Startup: Initialize immediately with pre-computed Nilgiris baseline data
   // Eliminates 2-minute Render cold start blank screen delay!
   const [riskData, setRiskData] = useState(NILGIRIS_BASELINE_DATA);
+  const [isDemoData, setIsDemoData] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState(null);
   const [alerts, setAlerts] = useState(NILGIRIS_BASELINE_ALERTS);
   const [villages, setVillages] = useState(NILGIRIS_BASELINE_VILLAGES);
   const [loading, setLoading] = useState(false);
@@ -50,6 +52,8 @@ export default function App() {
       ]);
       if (risk && risk.risk_map && risk.risk_map.features && risk.risk_map.features.length > 0) {
         setRiskData(risk);
+        setIsDemoData(false);
+        setLastUpdated(risk?.pipeline_metadata?.timestamp || new Date().toISOString());
       }
       if (Array.isArray(alertList) && alertList.length > 0) {
         setAlerts(alertList);
@@ -147,6 +151,8 @@ export default function App() {
     <div className="windy-app">
       <MapView
         riskData={riskData}
+        isDemoData={isDemoData}
+        lastUpdated={lastUpdated}
         center={[coords.lat, coords.lon]}
         zoom={coords.zoom}
         district={district}
