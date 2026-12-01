@@ -2561,3 +2561,13 @@ body, html, #root {
 .w-search-area {
   top: 84px !important;
 }
+
+.safety-badge-waking {
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  color: #fde68a;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 10px;
+}

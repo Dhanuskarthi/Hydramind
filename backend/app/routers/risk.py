@@ -11,6 +11,7 @@ from app.services.rainfall_service import RainfallService
 from app.services.soil_service import SoilService
 from app.services.risk_engine import RiskEngine
 from app.utils.grid import create_grid
+from app.utils.grid_cache import load_static_grid, save_static_grid
 
 router = APIRouter(prefix="/api/v1", tags=["risk"])
 
@@ -38,16 +39,21 @@ async def get_risk_map(district_name: str):
         return _RISK_CACHE[cache_key]
     place = f"{district_name}, India" if "india" not in district_name.lower() else district_name
 
-    osm_data = osm_service.fetch_district_data(place)
-    if osm_data is None:
-        raise HTTPException(status_code=404, detail=f"Could not resolve district '{district_name}' on OpenStreetMap")
+    cached_static = load_static_grid(district_name)
+    if cached_static is not None:
+        grid, bounds = cached_static
+    else:
+        osm_data = osm_service.fetch_district_data(place)
+        if osm_data is None:
+            raise HTTPException(status_code=404, detail=f"Could not resolve district '{district_name}' on OpenStreetMap")
 
-    bounds = tuple(osm_data["boundary"].total_bounds)
-    grid = create_grid(bounds, cell_size_m=settings.GRID_SIZE_METERS)
-    grid = osm_service.calculate_features(grid, osm_data)
+        bounds = tuple(osm_data["boundary"].total_bounds)
+        grid = create_grid(bounds, cell_size_m=settings.GRID_SIZE_METERS)
+        grid = osm_service.calculate_features(grid, osm_data)
 
-    dem_src = dem_service.fetch_dem(bounds)
-    grid = dem_service.calculate_terrain_features(grid, dem_src)
+        dem_src = dem_service.fetch_dem(bounds)
+        grid = dem_service.calculate_terrain_features(grid, dem_src)
+        save_static_grid(district_name, grid, bounds)
 
     center_lat = (bounds[1] + bounds[3]) / 2
     center_lon = (bounds[0] + bounds[2]) / 2

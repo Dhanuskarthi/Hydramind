@@ -22,7 +22,7 @@ SATELLITE_EVENTS: Dict[str, Dict[str, Any]] = {
         "date": "2009-11-09",
         "center": {"lat": 11.4064, "lon": 76.6932, "zoom": 11},
         "satellite": {
-            "sensor": "ISRO Cartosat-1 DEM & IRS-P6 LISS-IV (pre-Sentinel-1 era)",
+            "sensor": "ISRO Cartosat-1 DEM & IRS-P6 LISS-IV (2009 optical/terrain reference)",
             "provider": "ISRO Bhuvan / GSI Bhukosh Open Data",
             "resolution": "2.5m–5.8m Optical & DEM Reference",
             "pass_date": "2009-11-10T04:30:00Z",

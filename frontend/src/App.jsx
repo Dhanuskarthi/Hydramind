@@ -8,7 +8,7 @@ import {
 } from "./services/baselineData.js";
 
 const DEFAULT_DISTRICT = "Nilgiris";
-const REFRESH_MS = 2 * 60 * 1000;
+const REFRESH_MS = 10 * 60 * 1000; // Background refresh runs server-side; client polls every 10 min
 
 const DISTRICT_COORDS = {
   nilgiris: { lat: 11.4064, lon: 76.6932, zoom: 11 },

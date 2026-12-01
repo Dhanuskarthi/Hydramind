@@ -33,6 +33,7 @@ from app.services.dem_service import DEMService
 from app.services.rainfall_service import RainfallService
 from app.services.soil_service import SoilService
 from app.utils.grid import create_grid
+from app.utils.grid_cache import load_static_grid, save_static_grid
 
 from app.ai.lstm_forecaster import LSTMForecaster
 from app.ai.xgboost_predictor import XGBoostPredictor, FEATURE_COLUMNS
@@ -80,17 +81,23 @@ async def predict_flood_risk(
 
     place = f"{district_name}, India" if "india" not in district_name.lower() else district_name
 
-    # ── 1. Static GIS layers ──────────────────────────────────────────
-    osm_data = osm_service.fetch_district_data(place)
-    if osm_data is None:
-        raise HTTPException(404, f"Could not resolve '{district_name}' on OpenStreetMap")
+    # ── 1. Static GIS layers (persisted on disk per district) ─────────
+    cached_static = load_static_grid(district_name)
+    if cached_static is not None:
+        grid, bounds = cached_static
+        osm_data = {}
+    else:
+        osm_data = osm_service.fetch_district_data(place)
+        if osm_data is None:
+            raise HTTPException(404, f"Could not resolve '{district_name}' on OpenStreetMap")
 
-    bounds = tuple(osm_data["boundary"].total_bounds)
-    grid = create_grid(bounds, cell_size_m=settings.GRID_SIZE_METERS)
-    grid = osm_service.calculate_features(grid, osm_data)
+        bounds = tuple(osm_data["boundary"].total_bounds)
+        grid = create_grid(bounds, cell_size_m=settings.GRID_SIZE_METERS)
+        grid = osm_service.calculate_features(grid, osm_data)
 
-    dem_src = dem_service.fetch_dem(bounds)
-    grid = dem_service.calculate_terrain_features(grid, dem_src)
+        dem_src = dem_service.fetch_dem(bounds)
+        grid = dem_service.calculate_terrain_features(grid, dem_src)
+        save_static_grid(district_name, grid, bounds)
 
     center_lat = (bounds[1] + bounds[3]) / 2
     center_lon = (bounds[0] + bounds[2]) / 2

@@ -1,16 +1,5 @@
-# citizen_app
+# citizen_app (Flutter Scaffold — Planned)
 
-A new Flutter project.
+> **Status**: Unmodified `flutter create` starter template. It is **not yet connected** to the HydraMind FastAPI backend (`/api/v1/alerts`, `/api/v1/evacuation-route`).
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Keeping this folder as a placeholder for future mobile client integration.

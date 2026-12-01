@@ -11,6 +11,7 @@ Architecture (see README.md for the full diagram):
 Run with:
     uvicorn app.main:app --reload
 """
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 from fastapi import FastAPI
@@ -21,6 +22,18 @@ from app.config import settings
 from app.routers import risk, alerts, villages, predict, evacuation, historical
 
 logger = logging.getLogger("hydramind.startup")
+
+
+async def _background_refresh_loop():
+    """Periodically refresh the default district prediction cache in the background."""
+    while True:
+        try:
+            await asyncio.sleep(900)
+            await predict.predict_flood_risk(district_name="Nilgiris", include_unet=False, satellite_image=None)
+        except asyncio.CancelledError:
+            break
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Background cache refresh skipped: %s", exc)
 
 
 @asynccontextmanager
@@ -35,7 +48,15 @@ async def lifespan(_app: FastAPI):
             logger.warning("[MODEL STARTUP] %s: LOADED from %s", name.upper(), settings.MODEL_DIR)
         else:
             logger.warning("[MODEL STARTUP] %s: FALLBACK (artifact missing or failed in %s)", name.upper(), settings.MODEL_DIR)
-    yield
+    refresh_task = asyncio.create_task(_background_refresh_loop())
+    try:
+        yield
+    finally:
+        refresh_task.cancel()
+        try:
+            await refresh_task
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(

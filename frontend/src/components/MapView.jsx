@@ -245,6 +245,9 @@ export default function MapView({
 
       {/* ── Persistent Safety Disclaimer & Demo/Data-Age Banner ── */}
       <div className={`safety-status-banner ${isDemoData ? "is-demo" : "is-live"}`}>
+        {loading && isDemoData && (
+          <span className="safety-badge-waking">⏳ Server waking up… (Render free-tier cold start)</span>
+        )}
         {isDemoData ? (
           <span className="safety-badge-demo">DEMO / SAMPLE DATA – not real alerts</span>
         ) : (
