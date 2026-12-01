@@ -130,16 +130,25 @@ async def predict_flood_risk(
     # ── 5. XGBoost → per-cell spatial flood probability ───────────────
     import pandas as pd  # noqa: PLC0415
 
+    n_cells = len(grid)
+    clay_val = soil.get("clay_pct") if soil.get("clay_pct") is not None else 30.0
+    sand_val = soil.get("sand_pct") if soil.get("sand_pct") is not None else 40.0
+    perm_val = soil.get("permeability") if soil.get("permeability") is not None else 0.5
+
     feature_df = pd.DataFrame({
-        "rain_forecast_mm": grid.get("rain_forecast_mm", pd.Series([current_rain] * len(grid))),
-        "elevation_m": grid.get("elevation_m", pd.Series([500.0] * len(grid))),
-        "slope_deg": grid.get("slope_deg", pd.Series([5.0] * len(grid))),
-        "dist_to_river_m": grid.get("dist_to_river_m", pd.Series([1000.0] * len(grid))),
-        "soil_moisture_pct": grid.get("soil_moisture_pct", pd.Series([soil_moisture_pct] * len(grid))),
-        "drainage_density": grid.get("drainage_density", pd.Series([0.0] * len(grid))),
-        "soil_clay_pct": grid.get("soil_soil_clay_pct", pd.Series([soil.get("clay_pct", 30.0)] * len(grid))),
-        "soil_permeability": grid.get("soil_soil_permeability", pd.Series([soil.get("permeability", 0.5)] * len(grid))),
-    })
+        "dist_to_river_m": grid.get("dist_to_river_m", pd.Series([1000.0] * n_cells)),
+        "dist_to_drain_m": grid.get("dist_to_drain_m", pd.Series([1000.0] * n_cells)),
+        "drainage_density": grid.get("drainage_density", pd.Series([0.0] * n_cells)),
+        "building_density": grid.get("building_density", pd.Series([0.0] * n_cells)),
+        "road_density": grid.get("road_density", pd.Series([0.0] * n_cells)),
+        "elevation_m": grid.get("elevation_m", pd.Series([500.0] * n_cells)),
+        "slope_deg": grid.get("slope_deg", pd.Series([5.0] * n_cells)),
+        "rainfall_current_rainfall_mm": grid.get("rain_forecast_mm", pd.Series([current_rain] * n_cells)),
+        "rainfall_soil_moisture_pct": grid.get("soil_moisture_pct", pd.Series([soil_moisture_pct] * n_cells)),
+        "soil_clay_pct": grid.get("soil_clay_pct", pd.Series([clay_val] * n_cells)),
+        "soil_sand_pct": grid.get("soil_sand_pct", pd.Series([sand_val] * n_cells)),
+        "soil_permeability": grid.get("soil_permeability", pd.Series([perm_val] * n_cells)),
+    })[FEATURE_COLUMNS]
     xgb_flood_proba = xgb_predictor.predict_proba(feature_df)
 
     # ── Ensemble: LSTM (temporal) + XGBoost (spatial) ─────────────────
@@ -283,15 +292,19 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
     try:
         import pandas as pd
         feature_df = pd.DataFrame([{
-            "rain_forecast_mm": req.rainfall_24h_mm,
+            "dist_to_river_m": req.dist_to_river_m,
+            "dist_to_drain_m": req.dist_to_river_m * 0.8,
+            "drainage_density": 0.5,
+            "building_density": req.urban_density_pct * 0.4,
+            "road_density": req.urban_density_pct * 0.2,
             "elevation_m": req.elevation_m,
             "slope_deg": req.slope_deg,
-            "dist_to_river_m": req.dist_to_river_m,
-            "soil_moisture_pct": req.soil_moisture_pct,
-            "drainage_density": 0.5,
+            "rainfall_current_rainfall_mm": req.rainfall_24h_mm,
+            "rainfall_soil_moisture_pct": req.soil_moisture_pct,
             "soil_clay_pct": 30.0,
+            "soil_sand_pct": 40.0,
             "soil_permeability": 0.5,
-        }])
+        }])[FEATURE_COLUMNS]
         xgb_proba = float(xgb_predictor.predict_proba(feature_df)[0])
     except Exception:
         river_risk = max(0.0, 1.0 - (req.dist_to_river_m / 2000.0))
@@ -339,5 +352,16 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
         },
         "recommended_action": action,
         "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@router.get("/model-status")
+async def get_model_status():
+    """Report whether each ML model artifact loaded or fell back to a heuristic."""
+    return {
+        "xgboost": xgb_predictor.status,
+        "lstm": lstm.status,
+        "unet": unet.status,
+        "model_dir": str(settings.MODEL_DIR),
     }
 

@@ -14,3 +14,6 @@ scikit-learn==1.5.0
 xgboost==2.0.3
 Pillow==10.3.0
 aiofiles>=23.2.0
+joblib>=1.4.0
+h5py>=3.11.0
+celery>=5.4.0

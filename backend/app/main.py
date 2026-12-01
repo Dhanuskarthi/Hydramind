@@ -11,6 +11,8 @@ Architecture (see README.md for the full diagram):
 Run with:
     uvicorn app.main:app --reload
 """
+from contextlib import asynccontextmanager
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime, timezone
@@ -18,10 +20,29 @@ from datetime import datetime, timezone
 from app.config import settings
 from app.routers import risk, alerts, villages, predict, evacuation, historical
 
+logger = logging.getLogger("hydramind.startup")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    statuses = {
+        "xgboost": predict.xgb_predictor.status,
+        "lstm": predict.lstm.status,
+        "unet": predict.unet.status,
+    }
+    for name, status in statuses.items():
+        if status == "loaded":
+            logger.warning("[MODEL STARTUP] %s: LOADED from %s", name.upper(), settings.MODEL_DIR)
+        else:
+            logger.warning("[MODEL STARTUP] %s: FALLBACK (artifact missing or failed in %s)", name.upper(), settings.MODEL_DIR)
+    yield
+
+
 app = FastAPI(
     title="HydraMind Flood Risk API",
     description="Real-time, village-level flood risk mapping built on free/open data sources.",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

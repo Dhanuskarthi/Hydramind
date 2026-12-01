@@ -31,20 +31,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from app.ai.features import FEATURE_COLUMNS
+from app.config import settings
+
 logger = logging.getLogger(__name__)
 
-MODEL_PATH = Path(__file__).resolve().parents[4] / "ml_models" / "flood_susceptibility.json"
-
-FEATURE_COLUMNS = [
-    "rain_forecast_mm",
-    "elevation_m",
-    "slope_deg",
-    "dist_to_river_m",
-    "soil_moisture_pct",
-    "drainage_density",
-    "soil_clay_pct",
-    "soil_permeability",
-]
+MODEL_PATH = settings.MODEL_DIR / "flood_susceptibility.json"
 
 
 class XGBoostPredictor:
@@ -54,6 +46,14 @@ class XGBoostPredictor:
         self.model_path = Path(model_path)
         self._model = None
         self._load()
+
+    @property
+    def is_loaded(self) -> bool:
+        return self._model is not None
+
+    @property
+    def status(self) -> str:
+        return "loaded" if self._model is not None else "fallback"
 
     # ------------------------------------------------------------------
     # Public API
@@ -87,9 +87,9 @@ class XGBoostPredictor:
         # Fallback: simple linear combination (mirrors RISK_WEIGHTS order-of-magnitude)
         logger.debug("XGBoost model absent – using linear fallback")
         score = (
-            np.clip(df["rain_forecast_mm"] / 50.0, 0, 1) * 0.30
+            np.clip(df["rainfall_current_rainfall_mm"] / 50.0, 0, 1) * 0.30
             + np.clip(1 - df["elevation_m"] / 1000.0, 0, 1) * 0.15
-            + np.clip(df["soil_moisture_pct"] / 100.0, 0, 1) * 0.20
+            + np.clip(df["rainfall_soil_moisture_pct"] / 100.0, 0, 1) * 0.20
             + np.clip(1 - df["dist_to_river_m"] / 5000.0, 0, 1) * 0.25
             + np.clip(df["slope_deg"] / 45.0, 0, 1) * 0.10
         )

@@ -27,9 +27,11 @@ from pathlib import Path
 
 import numpy as np
 
+from app.config import settings
+
 logger = logging.getLogger(__name__)
 
-MODEL_PATH = Path(__file__).resolve().parents[4] / "ml_models" / "unet.pt"
+MODEL_PATH = settings.MODEL_DIR / "unet.pt"
 
 # Expected input spatial size (pixels). Images are resized to this before inference.
 INPUT_SIZE = (512, 512)
@@ -43,6 +45,14 @@ class UNetSegmentor:
         self._model = None
         self._torch = None
         self._load()
+
+    @property
+    def is_loaded(self) -> bool:
+        return self._model is not None
+
+    @property
+    def status(self) -> str:
+        return "loaded" if self._model is not None else "fallback"
 
     # ------------------------------------------------------------------
     # Public API

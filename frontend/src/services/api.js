@@ -87,3 +87,13 @@ export async function fetchHistoricalSatelliteEvent(eventId) {
     return null;
   }
 }
+
+export async function fetchModelStatus() {
+  try {
+    const res = await fetchWithTimeout(`${BASE_URL}/api/v1/model-status`, { timeout: 10000 });
+    if (!res.ok) throw new Error(`Model status failed: ${res.status}`);
+    return res.json();
+  } catch (err) {
+    return { xgboost: "offline", lstm: "offline", unet: "offline" };
+  }
+}

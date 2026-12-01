@@ -22,6 +22,7 @@ import AIPredictorModal from "./AIPredictorModal.jsx";
 import WindyLayersPanel from "./WindyLayersPanel.jsx";
 import WindyPicker from "./WindyPicker.jsx";
 import LiveEvacuationPanel from "./LiveEvacuationPanel.jsx";
+import { fetchModelStatus } from "../services/api.js";
 
 function MapController({ center, zoom, mapRef, setMapZoom }) {
   const map = useMap();
@@ -98,8 +99,13 @@ export default function MapView({
   const [riskSummaryOpen, setRiskSummaryOpen] = useState(false);
   const [predictorOpen, setPredictorOpen] = useState(false);
   const [showAiInfo, setShowAiInfo] = useState(false);
+  const [modelStatus, setModelStatus] = useState(null);
 
   const mapRef = useRef(null);
+
+  useEffect(() => {
+    fetchModelStatus().then(setModelStatus);
+  }, []);
 
   const handleOsmInfraToggle = (type, value) => setOsmInfra((p) => ({ ...p, [type]: value }));
   const handleFilterChange = (filterId) => setActiveFilter(filterId);
@@ -328,6 +334,20 @@ export default function MapView({
         <button className={`w-model-btn ${activeModel === "icon" ? "active" : ""}`} onClick={() => setActiveModel("icon")}>
           ICON <span style={{ fontSize: 9, opacity: 0.6 }}>13km</span>
         </button>
+      </div>
+
+      {/* ── Honest Model Status Footer ── */}
+      <div className="model-status-footer" title="Live backend model loading status from /api/v1/model-status">
+        <span className="ms-title">Models:</span>
+        {["xgboost", "lstm", "unet"].map((key) => {
+          const st = modelStatus?.[key] || "checking";
+          const cls = st === "loaded" ? "ms-loaded" : st === "fallback" ? "ms-fallback" : "ms-offline";
+          return (
+            <span key={key} className={`ms-pill ${cls}`}>
+              {key.toUpperCase()}: {st}
+            </span>
+          );
+        })}
       </div>
 
       {/* ── Historical Satellite Archive Modal ── */}

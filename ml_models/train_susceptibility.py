@@ -12,25 +12,19 @@ Usage:
     python ml_models/train_susceptibility.py --data data/chennai_grid_labeled.csv --out models/flood_susceptibility.json
 """
 import argparse
+import sys
+from pathlib import Path
 import pandas as pd
 import xgboost as xgb
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import classification_report, roc_auc_score
 
-FEATURE_COLUMNS = [
-    "dist_to_river_m",
-    "dist_to_drain_m",
-    "drainage_density",
-    "building_density",
-    "road_density",
-    "elevation_m",
-    "slope_deg",
-    "rainfall_current_rainfall_mm",
-    "rainfall_soil_moisture_pct",
-    "soil_clay_pct",
-    "soil_sand_pct",
-    "soil_permeability",
-]
+# Share single FEATURE_COLUMNS definition with backend inference
+_BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
+if str(_BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(_BACKEND_DIR))
+
+from app.ai.features import FEATURE_COLUMNS
 
 
 def main(data_path: str, out_path: str):

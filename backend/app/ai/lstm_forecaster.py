@@ -28,16 +28,20 @@ heuristic so the rest of the pipeline keeps working during development.
 """
 from __future__ import annotations
 
+import io
 import logging
+import zipfile
 from pathlib import Path
 from typing import Sequence
 
 import numpy as np
 
+from app.config import settings
+
 logger = logging.getLogger(__name__)
 
-MODEL_PATH = Path(__file__).resolve().parents[4] / "ml_models" / "flood_risk_lstm.keras"
-SCALER_PATH = Path(__file__).resolve().parents[4] / "ml_models" / "feature_scaler.joblib"
+MODEL_PATH = settings.MODEL_DIR / "flood_risk_lstm.keras"
+SCALER_PATH = settings.MODEL_DIR / "feature_scaler.joblib"
 
 # Must match training configuration in ml_models/train_flood_lstm.py
 SEQUENCE_LENGTH = 7   # 7-day window
@@ -61,8 +65,17 @@ class LSTMForecaster:
         self.model_path = Path(model_path)
         self.scaler_path = Path(scaler_path)
         self._model = None
+        self._weights: dict[str, np.ndarray] | None = None
         self._scaler = None
         self._load()
+
+    @property
+    def is_loaded(self) -> bool:
+        return self._weights is not None or self._model is not None
+
+    @property
+    def status(self) -> str:
+        return "loaded" if self.is_loaded else "fallback"
 
     # ------------------------------------------------------------------
     # Public API
@@ -104,6 +117,8 @@ class LSTMForecaster:
             arr = np.concatenate([pad, arr], axis=0)
         arr = arr[-SEQUENCE_LENGTH:]  # take last 7 days
 
+        if self._weights is not None:
+            return self._infer_numpy(arr)
         if self._model is not None:
             return self._infer_keras(arr)
         return self._fallback_heuristic(arr)
@@ -148,7 +163,7 @@ class LSTMForecaster:
     # ------------------------------------------------------------------
 
     def _load(self):
-        """Attempt to load the Keras model and scaler."""
+        """Attempt to load the Keras model weights (lightweight h5py+NumPy) and scaler."""
         if not self.model_path.exists():
             logger.info(
                 "LSTM model not found at %s – using heuristic fallback. "
@@ -166,14 +181,77 @@ class LSTMForecaster:
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Could not load scaler: %s", exc)
 
-        # Load Keras model
+        # Lightweight load: extract trained weights from .keras archive via h5py + NumPy
+        # Avoids importing ~450MB TensorFlow runtime on 512MB Render free-tier instances.
+        try:
+            import h5py  # noqa: PLC0415
+
+            with zipfile.ZipFile(str(self.model_path), "r") as zf:
+                h5_bytes = zf.read("model.weights.h5")
+            with h5py.File(io.BytesIO(h5_bytes), "r") as hf:
+                self._weights = {
+                    "lstm_k": np.array(hf["layers/lstm/cell/vars/0"], dtype=np.float32),
+                    "lstm_rk": np.array(hf["layers/lstm/cell/vars/1"], dtype=np.float32),
+                    "lstm_b": np.array(hf["layers/lstm/cell/vars/2"], dtype=np.float32),
+                    "lstm1_k": np.array(hf["layers/lstm_1/cell/vars/0"], dtype=np.float32),
+                    "lstm1_rk": np.array(hf["layers/lstm_1/cell/vars/1"], dtype=np.float32),
+                    "lstm1_b": np.array(hf["layers/lstm_1/cell/vars/2"], dtype=np.float32),
+                    "dense_w": np.array(hf["layers/dense/vars/0"], dtype=np.float32),
+                    "dense_b": np.array(hf["layers/dense/vars/1"], dtype=np.float32),
+                    "out_w": np.array(hf["layers/dense_1/vars/0"], dtype=np.float32),
+                    "out_b": np.array(hf["layers/dense_1/vars/1"], dtype=np.float32),
+                }
+            logger.info("LSTM weights loaded (lightweight NumPy/h5py) from %s", self.model_path)
+            return
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Lightweight .keras weight load failed (%s), trying TensorFlow...", exc)
+
+        # Optional TensorFlow fallback if installed
         try:
             import tensorflow as tf  # noqa: PLC0415
-            tf.get_logger().setLevel("ERROR")  # suppress TF info spam
+            tf.get_logger().setLevel("ERROR")
             self._model = tf.keras.models.load_model(str(self.model_path))
-            logger.info("LSTM Keras model loaded from %s", self.model_path)
+            logger.info("LSTM Keras model loaded via TensorFlow from %s", self.model_path)
         except Exception as exc:  # noqa: BLE001
             logger.warning("Could not load LSTM Keras model: %s", exc)
+
+    @staticmethod
+    def _sigmoid(x: np.ndarray) -> np.ndarray:
+        return 1.0 / (1.0 + np.exp(-np.clip(x, -60.0, 60.0)))
+
+    def _run_lstm_layer(
+        self, x_seq: np.ndarray, k: np.ndarray, rk: np.ndarray, b: np.ndarray, return_sequences: bool
+    ) -> np.ndarray:
+        units = rk.shape[0]
+        h = np.zeros(units, dtype=np.float32)
+        c = np.zeros(units, dtype=np.float32)
+        outputs = []
+        for x_t in x_seq:
+            z = x_t @ k + h @ rk + b
+            i = self._sigmoid(z[:units])
+            f = self._sigmoid(z[units : 2 * units])
+            c_bar = np.tanh(z[2 * units : 3 * units])
+            o = self._sigmoid(z[3 * units :])
+            c = f * c + i * c_bar
+            h = o * np.tanh(c)
+            if return_sequences:
+                outputs.append(h.copy())
+        return np.stack(outputs, axis=0) if return_sequences else h
+
+    def _infer_numpy(self, arr: np.ndarray) -> float:
+        """Run exact Keras LSTM+Dense inference in pure NumPy."""
+        w = self._weights
+        if self._scaler is not None:
+            x = self._scaler.transform(arr.reshape(-1, NUM_FEATURES)).astype(np.float32)
+        else:
+            x = arr.astype(np.float32)
+
+        h_seq = self._run_lstm_layer(x, w["lstm_k"], w["lstm_rk"], w["lstm_b"], return_sequences=True)
+        h_last = self._run_lstm_layer(h_seq, w["lstm1_k"], w["lstm1_rk"], w["lstm1_b"], return_sequences=False)
+        d1 = np.maximum(0.0, h_last @ w["dense_w"] + w["dense_b"])
+        logit = d1 @ w["out_w"] + w["out_b"]
+        prob = float(self._sigmoid(logit).ravel()[0])
+        return max(0.0, min(1.0, prob))
 
     def _infer_keras(self, arr: np.ndarray) -> float:
         """Run inference through the real Keras model."""
