@@ -19,6 +19,7 @@ class Settings:
     DEFAULT_DISTRICT: str = os.getenv("DEFAULT_DISTRICT", "The Nilgiris, India")
     MODEL_DIR: Path = Path(os.getenv("MODEL_DIR", str(_BACKEND_ROOT / "models")))
     GRID_CACHE_DIR: Path = Path(os.getenv("GRID_CACHE_DIR", str(_BACKEND_ROOT / "cache" / "grids")))
+    ENABLE_BACKGROUND_REFRESH: bool = os.getenv("ENABLE_BACKGROUND_REFRESH", "true").lower() == "true"
 
     OPENTOPOGRAPHY_API_KEY: str = os.getenv("OPENTOPOGRAPHY_API_KEY", "")
     SENTINEL_HUB_CLIENT_ID: str = os.getenv("SENTINEL_HUB_CLIENT_ID", "")
@@ -26,7 +27,7 @@ class Settings:
     ALERT_API_KEY: str = os.getenv("ALERT_API_KEY", "")
 
     ALLOWED_ORIGINS: list = os.getenv(
-        "ALLOWED_ORIGINS", "http://localhost:3000"
+        "ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173"
     ).split(",")
 
     RISK_THRESHOLDS = {

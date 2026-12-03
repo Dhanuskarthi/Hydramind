@@ -1,5 +1,4 @@
 import json
-import time
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException
@@ -10,14 +9,13 @@ from app.services.dem_service import DEMService
 from app.services.rainfall_service import RainfallService
 from app.services.soil_service import SoilService
 from app.services.risk_engine import RiskEngine
+from app.utils.cache import BoundedTTLCache
 from app.utils.grid import create_grid
 from app.utils.grid_cache import load_static_grid, save_static_grid
 
 router = APIRouter(prefix="/api/v1", tags=["risk"])
 
-_RISK_CACHE = {}
-_RISK_TIMESTAMPS = {}
-CACHE_TTL = 900  # 15 minutes
+_RISK_CACHE = BoundedTTLCache(max_entries=16, ttl_seconds=900)
 
 osm_service = OSMService()
 dem_service = DEMService()
@@ -34,9 +32,9 @@ async def get_risk_map(district_name: str):
     -> grid -> weighted risk score -> GeoJSON.
     """
     cache_key = district_name.strip().lower()
-    now_t = time.time()
-    if cache_key in _RISK_CACHE and (now_t - _RISK_TIMESTAMPS.get(cache_key, 0)) < CACHE_TTL:
-        return _RISK_CACHE[cache_key]
+    cached = _RISK_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
     place = f"{district_name}, India" if "india" not in district_name.lower() else district_name
 
     cached_static = load_static_grid(district_name)
@@ -76,11 +74,16 @@ async def get_risk_map(district_name: str):
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "risk_distribution": risk_distribution,
             "rainfall_source": rainfall.get("source"),
+            "data_quality": {
+                "rainfall": rainfall.get("data_quality", "unknown"),
+                "rainfall_is_fallback": rainfall.get("is_fallback", False),
+                "soil": soil.get("data_quality", "unknown"),
+                "radar_available": radar_meta.get("radar_available", False),
+            },
             "radar": radar_meta,
         },
     }
-    _RISK_CACHE[cache_key] = payload
-    _RISK_TIMESTAMPS[cache_key] = time.time()
+    _RISK_CACHE.set(cache_key, payload)
     return payload
 
 

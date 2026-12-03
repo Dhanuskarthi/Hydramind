@@ -48,15 +48,18 @@ async def lifespan(_app: FastAPI):
             logger.warning("[MODEL STARTUP] %s: LOADED from %s", name.upper(), settings.MODEL_DIR)
         else:
             logger.warning("[MODEL STARTUP] %s: FALLBACK (artifact missing or failed in %s)", name.upper(), settings.MODEL_DIR)
-    refresh_task = asyncio.create_task(_background_refresh_loop())
+    refresh_task = None
+    if settings.ENABLE_BACKGROUND_REFRESH:
+        refresh_task = asyncio.create_task(_background_refresh_loop())
     try:
         yield
     finally:
-        refresh_task.cancel()
-        try:
-            await refresh_task
-        except asyncio.CancelledError:
-            pass
+        if refresh_task is not None:
+            refresh_task.cancel()
+            try:
+                await refresh_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(

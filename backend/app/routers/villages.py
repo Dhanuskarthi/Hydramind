@@ -29,11 +29,14 @@ _VILLAGES = {
 async def get_villages(district_name: str):
     clean = district_name.strip()
     if clean in _VILLAGES:
-        return {"district": clean, "villages": _VILLAGES[clean]}
+        return {"district": clean, "villages": _VILLAGES[clean], "is_demo": True, "data_available": True}
     for k, v in _VILLAGES.items():
         if k.lower() in clean.lower() or clean.lower() in k.lower():
-            return {"district": district_name, "villages": v}
+            return {"district": district_name, "villages": v, "is_demo": True, "data_available": True}
     return {
         "district": district_name,
-        "villages": _VILLAGES.get("Nilgiris", []),
+        "villages": [],
+        "is_demo": True,
+        "data_available": False,
+        "note": f"No village boundary inventory configured for '{district_name}'.",
     }

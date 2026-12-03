@@ -18,9 +18,9 @@ This single endpoint orchestrates the entire AI pipeline:
 The result is a comprehensive GeoJSON + decision payload that the
 React dashboard and Flutter app consume directly.
 """
+import hashlib
 import json
 import logging
-import time
 from datetime import datetime, timezone
 from typing import List, Optional
 from pydantic import BaseModel, Field
@@ -32,6 +32,7 @@ from app.services.osm_service import OSMService
 from app.services.dem_service import DEMService
 from app.services.rainfall_service import RainfallService
 from app.services.soil_service import SoilService
+from app.utils.cache import BoundedTTLCache
 from app.utils.grid import create_grid
 from app.utils.grid_cache import load_static_grid, save_static_grid
 
@@ -46,10 +47,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["predict"])
 
-# In-memory prediction cache for fast (<10ms) responses and low memory footprint
-_PREDICT_CACHE = {}
-_PREDICT_TIMESTAMPS = {}
-CACHE_TTL = 900  # 15 minutes
+# Bounded TTL-LRU prediction cache for fast responses and low memory footprint
+_PREDICT_CACHE = BoundedTTLCache(max_entries=16, ttl_seconds=900)
 
 # Singletons – loaded once at startup
 osm_service = OSMService()
@@ -73,11 +72,17 @@ async def predict_flood_risk(
     """
     Full AI prediction pipeline for a district (cached for fast delivery).
     """
-    cache_key = f"{district_name.strip().lower()}_{include_unet}"
-    now_t = time.time()
-    if cache_key in _PREDICT_CACHE and (now_t - _PREDICT_TIMESTAMPS.get(cache_key, 0)) < CACHE_TTL:
+    sat_hash = "none"
+    if satellite_image is not None:
+        if len(satellite_image) > 1024 or (satellite_image and isinstance(satellite_image[0], list) and len(satellite_image[0]) > 1024):
+            raise HTTPException(413, "satellite_image exceeds maximum allowed dimensions (1024x1024)")
+        sat_hash = hashlib.sha256(json.dumps(satellite_image, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
+
+    cache_key = f"{district_name.strip().lower()}_{include_unet}_{sat_hash}"
+    cached_resp = _PREDICT_CACHE.get(cache_key)
+    if cached_resp is not None:
         logger.info("Serving cached predict response for %s", district_name)
-        return _PREDICT_CACHE[cache_key]
+        return cached_resp
 
     place = f"{district_name}, India" if "india" not in district_name.lower() else district_name
 
@@ -108,17 +113,15 @@ async def predict_flood_risk(
     soil_moisture_pct = rainfall.get("soil_moisture_pct", 50.0)
 
     # ── 3. LSTM → flood risk probability ──────────────────────────────
-    #    Build 7-day daily rainfall from Open-Meteo hourly data, then
-    #    let the LSTM produce a temporal flood risk score (0–1).
-    hourly_precip = rainfall.get("hourly_precipitation", [])
+    #    Build 7-day daily rainfall strictly from past Open-Meteo hourly data
+    #    (excluding future forecast hours), then let LSTM score temporal trend.
+    hourly_precip = rainfall.get("past_hourly_precipitation") or rainfall.get("hourly_precipitation", [])
     if len(hourly_precip) >= 24 * 7:
-        # Aggregate hourly → daily totals for the past 7 days
         daily_rain = [
             sum(hourly_precip[i * 24:(i + 1) * 24])
             for i in range(len(hourly_precip) // 24)
-        ][-7:]  # last 7 complete days
+        ][-7:]
     else:
-        # Fallback: repeat current rainfall as daily estimate
         daily_rain = [rainfall.get("current_rainfall_mm", 0.0)] * 7
 
     lstm_flood_risk = lstm.predict_simple(daily_rain, soil_moisture=soil_moisture_pct)
@@ -239,12 +242,19 @@ async def predict_flood_risk(
             "ensemble_weights": {"lstm": LSTM_WEIGHT, "xgboost": XGB_WEIGHT},
             "risk_distribution": risk_distribution,
             "unet_enabled": include_unet,
+            "data_quality": {
+                "rainfall": rainfall.get("data_quality", "unknown"),
+                "rainfall_is_fallback": rainfall.get("is_fallback", False),
+                "soil": soil.get("data_quality", "unknown"),
+                "osm_available": not bool(osm_data.get("data_unavailable")),
+                "dem_available": bool("elevation_m" in grid and grid["elevation_m"].notna().any()),
+                "fetched_at": rainfall.get("fetched_at"),
+            },
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "models_used": ["LSTM (Keras)", "XGBoost", "U-Net" if include_unet else None],
         },
     }
-    _PREDICT_CACHE[cache_key] = payload
-    _PREDICT_TIMESTAMPS[cache_key] = time.time()
+    _PREDICT_CACHE.set(cache_key, payload)
     return payload
 
 

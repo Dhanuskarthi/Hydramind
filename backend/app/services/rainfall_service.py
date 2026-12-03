@@ -8,7 +8,7 @@ Two free, key-less APIs are combined:
 Both are queried concurrently and fused into one dict per location.
 """
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 import aiohttp
 
 logger = logging.getLogger(__name__)
@@ -35,19 +35,35 @@ class RainfallService:
             past = data.get("radar", {}).get("past", [])
             nowcast = data.get("radar", {}).get("nowcast", [])
             latest = past[-1] if past else None
+            fetched_at = datetime.now(timezone.utc).isoformat()
+            radar_ts = latest["time"] if latest else None
 
             return {
                 "radar_available": latest is not None,
                 "radar_last_updated": (
-                    datetime.utcfromtimestamp(latest["time"]).isoformat() + "Z"
-                    if latest else None
+                    datetime.fromtimestamp(radar_ts, tz=timezone.utc).isoformat()
+                    if radar_ts else None
+                ),
+                "freshness_seconds": (
+                    max(0, int(datetime.now(timezone.utc).timestamp() - radar_ts))
+                    if radar_ts else None
                 ),
                 "nowcast_frames": len(nowcast),
                 "source": "RainViewer",
+                "data_quality": "live" if latest is not None else "unavailable",
+                "is_fallback": latest is None,
+                "fetched_at": fetched_at,
             }
         except Exception as exc:  # noqa: BLE001
             logger.warning("RainViewer fetch failed: %s", exc)
-            return {"radar_available": False, "source": "RainViewer", "error": str(exc)}
+            return {
+                "radar_available": False,
+                "source": "RainViewer",
+                "data_quality": "unavailable",
+                "is_fallback": True,
+                "fetched_at": datetime.now(timezone.utc).isoformat(),
+                "error": str(exc),
+            }
 
     async def get_forecast(self, lat: float, lon: float) -> dict:
         """Current precipitation, soil moisture and short-term forecast."""
@@ -70,32 +86,64 @@ class RainfallService:
 
             current = data.get("current", {})
             hourly = data.get("hourly", {})
-            precip_series = hourly.get("precipitation", [])
+            precip_series = [float(x or 0.0) for x in hourly.get("precipitation", [])]
+            hourly_times = hourly.get("time", [])
+            current_time = current.get("time", "")
+
+            # Locate current hour index so past 7 days and future 24h forecast are never mixed
+            now_idx = 0
+            if hourly_times and current_time:
+                current_hour_prefix = current_time[:13]
+                for idx, t in enumerate(hourly_times):
+                    if str(t).startswith(current_hour_prefix):
+                        now_idx = idx
+                        break
+                else:
+                    now_idx = max(0, len(precip_series) - 48)
+            elif len(precip_series) > 48:
+                now_idx = len(precip_series) - 48
+
+            past_precip = precip_series[:now_idx] if now_idx > 0 else precip_series
+            forecast_precip = precip_series[now_idx:] if now_idx < len(precip_series) else []
+            forecast_probs = hourly.get("precipitation_probability", [])
+            curr_prob = (
+                forecast_probs[now_idx]
+                if 0 <= now_idx < len(forecast_probs) and forecast_probs[now_idx] is not None
+                else 0
+            )
+            fetched_at = datetime.now(timezone.utc).isoformat()
 
             return {
-                "current_rainfall_mm": current.get("precipitation", 0.0),
-                "soil_moisture_pct": (current.get("soil_moisture_0_to_1cm") or 0.0) * 100,
+                "current_rainfall_mm": float(current.get("precipitation") or 0.0),
+                "soil_moisture_pct": float(current.get("soil_moisture_0_to_1cm") or 0.0) * 100.0,
                 "humidity_pct": current.get("relative_humidity_2m"),
                 "celsius": current.get("temperature_2m", 0.0),
                 "feels_like_c": current.get("apparent_temperature", 0.0),
                 "wind_speed_kmh": current.get("wind_speed_10m", 0.0),
                 "wind_direction_deg": current.get("wind_direction_10m", 0.0),
                 "wind_gusts_kmh": current.get("wind_gusts_10m", 0.0),
-                "rainfall_1hr_mm": precip_series[0] if precip_series else 0.0,
-                "rainfall_3hr_mm": sum(precip_series[:3]) if precip_series else 0.0,
-                "rainfall_24hr_mm": sum(precip_series[:24]) if precip_series else 0.0,
-                "precipitation_probability_pct": (
-                    hourly.get("precipitation_probability", [0])[0]
-                    if hourly.get("precipitation_probability") else 0
-                ),
-                "hourly_precipitation": precip_series,
+                "rainfall_1hr_mm": forecast_precip[0] if forecast_precip else 0.0,
+                "rainfall_3hr_mm": sum(forecast_precip[:3]) if forecast_precip else 0.0,
+                "rainfall_24hr_mm": sum(forecast_precip[:24]) if forecast_precip else 0.0,
+                "precipitation_probability_pct": curr_prob,
+                "past_hourly_precipitation": past_precip,
+                "hourly_precipitation": forecast_precip,
+                "observation_time": current_time or fetched_at,
+                "fetched_at": fetched_at,
                 "source": "Open-Meteo",
+                "data_quality": "live",
+                "is_fallback": False,
             }
         except Exception as exc:  # noqa: BLE001
             logger.warning("Open-Meteo fetch failed: %s", exc)
             return {
                 "current_rainfall_mm": 0.0,
                 "soil_moisture_pct": 0.0,
+                "past_hourly_precipitation": [],
+                "hourly_precipitation": [],
+                "fetched_at": datetime.now(timezone.utc).isoformat(),
                 "source": "Open-Meteo",
+                "data_quality": "unavailable",
+                "is_fallback": True,
                 "error": str(exc),
             }

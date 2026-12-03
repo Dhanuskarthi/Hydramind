@@ -7,6 +7,7 @@ service degrades gracefully and returns None so the rest of the
 pipeline still runs (the risk engine treats missing terrain as neutral).
 """
 import logging
+import os
 import tempfile
 import numpy as np
 import rasterio
@@ -41,13 +42,15 @@ class DEMService:
             tmp = tempfile.NamedTemporaryFile(suffix=".tif", delete=False)
             tmp.write(resp.content)
             tmp.flush()
-            return rasterio.open(tmp.name)
+            tmp.close()
+            ds = rasterio.open(tmp.name)
+            return ds
         except Exception as exc:  # noqa: BLE001
             logger.warning("DEM fetch failed: %s", exc)
             return None
 
     def calculate_terrain_features(self, grid, dem_src):
-        """Sample elevation + slope at each grid cell centroid."""
+        """Sample elevation + slope at each grid cell centroid, cleaning up temp GeoTIFF."""
         grid = grid.copy()
 
         if dem_src is None:
@@ -55,23 +58,35 @@ class DEMService:
             grid["slope_deg"] = None
             return grid
 
-        elevation = dem_src.read(1).astype("float64")
-        transform = dem_src.transform
+        tmp_path = getattr(dem_src, "name", None)
+        try:
+            elevation = dem_src.read(1).astype("float64")
+            transform = dem_src.transform
 
-        # slope via simple gradient (good enough for risk scoring, not for engineering use)
-        gy, gx = np.gradient(elevation, transform.e, transform.a)
-        slope_deg = np.degrees(np.arctan(np.sqrt(gx ** 2 + gy ** 2)))
+            # slope via simple gradient (good enough for risk scoring, not for engineering use)
+            gy, gx = np.gradient(elevation, transform.e, transform.a)
+            slope_deg = np.degrees(np.arctan(np.sqrt(gx ** 2 + gy ** 2)))
 
-        elevations, slopes = [], []
-        for point in grid.geometry.centroid:
-            row, col = dem_src.index(point.x, point.y)
-            if 0 <= row < elevation.shape[0] and 0 <= col < elevation.shape[1]:
-                elevations.append(float(elevation[row, col]))
-                slopes.append(float(slope_deg[row, col]))
-            else:
-                elevations.append(None)
-                slopes.append(None)
+            elevations, slopes = [], []
+            for point in grid.geometry.centroid:
+                row, col = dem_src.index(point.x, point.y)
+                if 0 <= row < elevation.shape[0] and 0 <= col < elevation.shape[1]:
+                    elevations.append(float(elevation[row, col]))
+                    slopes.append(float(slope_deg[row, col]))
+                else:
+                    elevations.append(None)
+                    slopes.append(None)
 
-        grid["elevation_m"] = elevations
-        grid["slope_deg"] = slopes
-        return grid
+            grid["elevation_m"] = elevations
+            grid["slope_deg"] = slopes
+            return grid
+        finally:
+            try:
+                dem_src.close()
+            except Exception:
+                pass
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass

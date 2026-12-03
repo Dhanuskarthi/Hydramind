@@ -3,6 +3,7 @@ Soil layer from ISRIC SoilGrids (free, key-less REST API).
 Used to approximate infiltration / runoff potential.
 """
 import logging
+from datetime import datetime, timezone
 import requests
 
 logger = logging.getLogger(__name__)
@@ -33,10 +34,24 @@ class SoilService:
                 "sand_pct": sand,
                 "permeability": self._estimate_permeability(clay, sand),
                 "soil_type": self._classify(clay, sand),
+                "available": True,
+                "data_quality": "live",
+                "source": "ISRIC SoilGrids",
+                "fetched_at": datetime.now(timezone.utc).isoformat(),
             }
         except Exception as exc:  # noqa: BLE001
             logger.warning("SoilGrids fetch failed: %s", exc)
-            return {"clay_pct": None, "sand_pct": None, "permeability": None, "soil_type": None}
+            return {
+                "clay_pct": None,
+                "sand_pct": None,
+                "permeability": None,
+                "soil_type": None,
+                "available": False,
+                "data_quality": "unavailable",
+                "source": "ISRIC SoilGrids",
+                "fetched_at": datetime.now(timezone.utc).isoformat(),
+                "error": str(exc),
+            }
 
     @staticmethod
     def _estimate_permeability(clay_pct: float, sand_pct: float) -> float:

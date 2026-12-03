@@ -173,3 +173,60 @@ def test_osm_never_substitutes_other_city(monkeypatch):
     osm = OSMService()
     monkeypatch.setattr(ox, "geocode_to_gdf", lambda *_a, **_kw: (_ for _ in ()).throw(RuntimeError("offline")))
     assert osm.fetch_district_data("Madurai, India") is None
+
+
+def test_bounded_ttl_cache_eviction():
+    from app.utils.cache import BoundedTTLCache
+
+    cache = BoundedTTLCache(max_entries=2, ttl_seconds=60)
+    cache.set("a", 1)
+    cache.set("b", 2)
+    cache.set("c", 3)
+    assert cache.get("a") is None
+    assert cache.get("b") == 2
+    assert cache.get("c") == 3
+
+
+def test_villages_unknown_district_not_faked():
+    from app.routers.villages import get_villages
+
+    res = _run_sync_coro(get_villages("UnknownDistrict_999"))
+    assert res["data_available"] is False
+    assert res["villages"] == []
+    assert res["is_demo"] is True
+
+
+def test_evacuation_route_honesty_flags():
+    from app.routers.evacuation import get_evacuation_route
+
+    res = _run_sync_coro(get_evacuation_route(village="Coonoor", lat=11.353, lon=76.7959))
+    assert res["is_demo"] is True
+    assert res["road_network_checked"] is False
+    assert res["flood_road_avoidance"] is False
+    assert res["route_safety_status"] == "UNVERIFIED_STRAIGHT_LINE_DEMO"
+
+
+def test_decision_engine_no_hardcoded_075():
+    from app.services.decision_engine import DecisionEngine
+    from shapely.geometry import box
+    import geopandas as gpd
+
+    de = DecisionEngine()
+    gdf = gpd.GeoDataFrame(
+        {"grid_id": ["G1", "G2"], "flood_probability": [0.91, 0.30]},
+        geometry=[box(0, 0, 1, 1), box(1, 1, 2, 2)],
+        crs="EPSG:4326",
+    )
+    out = de.compute_rescue_priorities(gdf, {"affected_villages": ["Coonoor"]})
+    assert out[0]["flood_probability"] == pytest.approx([0.91])[0] if isinstance(out[0]["flood_probability"], list) else abs(out[0]["flood_probability"] - 0.91) < 1e-6
+
+
+def test_risk_engine_confidence_and_missing_data():
+    from app.services.risk_engine import RiskEngine
+
+    re_eng = RiskEngine()
+    grid = create_grid((76.68, 11.40, 76.70, 11.42), cell_size_m=1000, max_cells=10)
+    scored = re_eng.calculate_risk(grid, {"current_rainfall_mm": 0.0, "is_fallback": True}, {"available": False})
+    assert "confidence" in scored.columns
+    assert "missing_data_fields" in scored.columns
+    assert float(scored["confidence"].iloc[0]) < 1.0

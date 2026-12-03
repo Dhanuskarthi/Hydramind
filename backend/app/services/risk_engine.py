@@ -85,6 +85,18 @@ class RiskEngine:
 
         grid["risk_score"] = score
         grid["risk_level"] = [self._categorize(s) for s in score]
+        missing_fields = []
+        if "dist_to_river_m" not in grid or not grid["dist_to_river_m"].notna().any():
+            missing_fields.append("dist_to_river_m")
+        if "elevation_m" not in grid or not grid["elevation_m"].notna().any():
+            missing_fields.append("elevation_m")
+        if rainfall.get("is_fallback"):
+            missing_fields.append("rainfall")
+        if not soil.get("available", True):
+            missing_fields.append("soil")
+        confidence = round(max(0.2, 1.0 - 0.15 * len(missing_fields)), 2)
+        grid["confidence"] = confidence
+        grid["missing_data_fields"] = ",".join(missing_fields) if missing_fields else "none"
         return grid
 
     def _categorize(self, score: float) -> str:

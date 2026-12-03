@@ -73,17 +73,34 @@ class DecisionEngine:
         affected_assets: dict[str, Any],
     ) -> list[dict[str, Any]]:
         """
-        Rank villages by flood risk priority.
+        Rank affected villages or highest-risk grid cells by computed flood probability.
         """
         villages = affected_assets.get("affected_villages", [])
-        return [
-            {
-                "village": v,
-                "flood_probability": 0.75,  # placeholder
-                "action": "EVACUATE" if 0.75 >= 0.65 else "ALERT"
-            }
-            for v in villages
-        ]
+        col = "flood_probability" if hasattr(grid, "columns") and "flood_probability" in grid.columns else "risk_score"
+        max_prob = float(grid[col].max()) if hasattr(grid, "columns") and col in grid.columns and len(grid) > 0 else 0.0
+
+        if villages:
+            ranked = [
+                {
+                    "village": v,
+                    "flood_probability": round(max_prob, 3),
+                    "action": "EVACUATE" if max_prob >= 0.65 else ("ALERT" if max_prob >= 0.45 else "MONITOR"),
+                }
+                for v in villages
+            ]
+            return sorted(ranked, key=lambda item: item["flood_probability"], reverse=True)
+
+        if hasattr(grid, "columns") and col in grid.columns and len(grid) > 0:
+            top_cells = grid.sort_values(col, ascending=False).head(5)
+            return [
+                {
+                    "village": str(row.get("grid_id", f"Cell-{idx}")),
+                    "flood_probability": round(float(row[col]), 3),
+                    "action": "EVACUATE" if float(row[col]) >= 0.65 else ("ALERT" if float(row[col]) >= 0.45 else "MONITOR"),
+                }
+                for idx, row in top_cells.iterrows()
+            ]
+        return []
 
     def infrastructure_risk(
         self,

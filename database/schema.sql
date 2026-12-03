@@ -157,6 +157,140 @@ CREATE INDEX IF NOT EXISTS idx_shelters_location ON shelters USING GIST (locatio
 
 
 -- ---------------------------------------------------------------------------
+-- 9. Users — emergency operators & admins
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS users (
+    id              BIGSERIAL PRIMARY KEY,
+    email           TEXT        NOT NULL UNIQUE,
+    full_name       TEXT        NOT NULL,
+    role            TEXT        NOT NULL CHECK (role IN ('admin', 'operator', 'viewer')),
+    password_hash   TEXT        NOT NULL,
+    is_active       BOOLEAN     DEFAULT TRUE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+
+-- ---------------------------------------------------------------------------
+-- 10. Districts — administrative boundaries & centroids
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS districts (
+    id              BIGSERIAL PRIMARY KEY,
+    name            TEXT        NOT NULL UNIQUE,
+    state           TEXT,
+    boundary        GEOMETRY(MultiPolygon, 4326),
+    centroid        GEOMETRY(Point, 4326) GENERATED ALWAYS AS (ST_Centroid(boundary)) STORED,
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_districts_boundary ON districts USING GIST (boundary);
+
+
+-- ---------------------------------------------------------------------------
+-- 11. River-level observations — gauge stage & discharge (CWC / India-WRIS)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS river_level_observations (
+    id              BIGSERIAL PRIMARY KEY,
+    station_id      TEXT        NOT NULL,
+    river_name      TEXT,
+    district_id     BIGINT      REFERENCES districts(id) ON DELETE SET NULL,
+    location        GEOMETRY(Point, 4326) NOT NULL,
+    water_level_m   FLOAT       NOT NULL,
+    danger_level_m  FLOAT,
+    discharge_cumecs FLOAT,
+    observed_at     TIMESTAMPTZ NOT NULL,
+    source          TEXT        DEFAULT 'CWC / India-WRIS',
+    CONSTRAINT river_obs_unique UNIQUE (station_id, observed_at)
+);
+CREATE INDEX IF NOT EXISTS idx_river_obs_loc ON river_level_observations USING GIST (location);
+CREATE INDEX IF NOT EXISTS idx_river_obs_time ON river_level_observations (observed_at DESC);
+
+
+-- ---------------------------------------------------------------------------
+-- 12. Flood events — verified historical flood & landslide inventory
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS flood_events (
+    id              BIGSERIAL PRIMARY KEY,
+    event_code      TEXT        UNIQUE,
+    district_id     BIGINT      REFERENCES districts(id) ON DELETE SET NULL,
+    event_type      TEXT        NOT NULL CHECK (event_type IN ('FLOOD', 'LANDSLIDE', 'FLASH_FLOOD')),
+    occurred_on     DATE        NOT NULL,
+    severity        TEXT,
+    location        GEOMETRY(Point, 4326),
+    affected_area   GEOMETRY(MultiPolygon, 4326),
+    source          TEXT        NOT NULL,
+    is_verified     BOOLEAN     DEFAULT FALSE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_flood_events_loc ON flood_events USING GIST (location);
+
+
+-- ---------------------------------------------------------------------------
+-- 13. Satellite observations & Inundation polygons
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS satellite_observations (
+    id              BIGSERIAL PRIMARY KEY,
+    scene_id        TEXT        NOT NULL UNIQUE,
+    sensor          TEXT        NOT NULL,
+    acquired_at     TIMESTAMPTZ NOT NULL,
+    footprint       GEOMETRY(Polygon, 4326),
+    source_url      TEXT,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_sat_obs_footprint ON satellite_observations USING GIST (footprint);
+
+CREATE TABLE IF NOT EXISTS inundation_polygons (
+    id              BIGSERIAL PRIMARY KEY,
+    observation_id  BIGINT      REFERENCES satellite_observations(id) ON DELETE CASCADE,
+    district_id     BIGINT      REFERENCES districts(id) ON DELETE SET NULL,
+    is_illustrative BOOLEAN     DEFAULT FALSE,
+    depth_est_m     FLOAT,
+    geometry        GEOMETRY(MultiPolygon, 4326) NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_inundation_geom ON inundation_polygons USING GIST (geometry);
+
+
+-- ---------------------------------------------------------------------------
+-- 14. Evacuation routes
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS evacuation_routes (
+    id              BIGSERIAL PRIMARY KEY,
+    village_id      BIGINT      REFERENCES villages(id) ON DELETE CASCADE,
+    shelter_id      BIGINT      REFERENCES shelters(id) ON DELETE CASCADE,
+    route_geometry  GEOMETRY(LineString, 4326) NOT NULL,
+    distance_km     FLOAT,
+    road_verified   BOOLEAN     DEFAULT FALSE,
+    status          TEXT        DEFAULT 'UNVERIFIED',
+    computed_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_evac_route_geom ON evacuation_routes USING GIST (route_geometry);
+
+
+-- ---------------------------------------------------------------------------
+-- 15. Model versions & Audit logs
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS model_versions (
+    id              BIGSERIAL PRIMARY KEY,
+    model_name      TEXT        NOT NULL,
+    version         TEXT        NOT NULL,
+    artifact_path   TEXT        NOT NULL,
+    metrics_json    JSONB,
+    trained_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT model_version_unique UNIQUE (model_name, version)
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id              BIGSERIAL PRIMARY KEY,
+    user_id         BIGINT      REFERENCES users(id) ON DELETE SET NULL,
+    action          TEXT        NOT NULL,
+    resource        TEXT        NOT NULL,
+    details         JSONB,
+    ip_address      TEXT,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_time ON audit_logs (created_at DESC);
+
+
+-- ---------------------------------------------------------------------------
 -- Useful spatial queries (for reference / Postman testing)
 -- ---------------------------------------------------------------------------
 

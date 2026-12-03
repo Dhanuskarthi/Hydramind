@@ -43,6 +43,10 @@ async def get_evacuation_route(
     return {
         "village": village,
         "routes": routes,
+        "is_demo": True,
+        "road_network_checked": False,
+        "flood_road_avoidance": False,
+        "route_safety_status": "UNVERIFIED_STRAIGHT_LINE_DEMO",
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "note": "Shelter data is demo. Replace with PostGIS query once real boundaries are loaded.",
+        "note": "Demo shelter Euclidean distance only. Road-network passability and flood-road avoidance are not verified.",
     }

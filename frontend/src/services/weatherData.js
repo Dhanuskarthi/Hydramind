@@ -40,7 +40,7 @@ export async function fetchLiveBoundsWeather(south = -50, west = -160, north = 7
       const windDir = curr.wind_direction_10m ?? 210;
       const soilMoisture = (curr.soil_moisture_0_to_1cm ?? 0.4) * 100;
 
-      return { lat: pt.lat, lon: pt.lon, temp, humidity, rain, windSpeed, windDir, soilMoisture };
+      return { lat: pt.lat, lon: pt.lon, temp, humidity, rain, windSpeed, windDir, soilMoisture, is_synthetic_fallback: false };
     });
   } catch (err) {
     console.warn("Bounds weather fetch error, using continuous spatial fallback", err);
@@ -52,6 +52,7 @@ export async function fetchLiveBoundsWeather(south = -50, west = -160, north = 7
       windSpeed: 18 + Math.cos(idx) * 6,
       windDir: 180 + Math.sin(idx) * 60,
       soilMoisture: 40 + Math.sin(pt.lat * 0.15) * 30,
+      is_synthetic_fallback: true,
     }));
   }
 }
