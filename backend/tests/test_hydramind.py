@@ -230,3 +230,31 @@ def test_risk_engine_confidence_and_missing_data():
     assert "confidence" in scored.columns
     assert "missing_data_fields" in scored.columns
     assert float(scored["confidence"].iloc[0]) < 1.0
+
+
+def test_river_service_offline_fallback(monkeypatch):
+    import aiohttp
+    from app.services.river_service import RiverService
+
+    class _FailSession:
+        def __init__(self, *a, **kw): pass
+        async def __aenter__(self): raise OSError("offline")
+        async def __aexit__(self, *a): return False
+
+    monkeypatch.setattr(aiohttp, "ClientSession", _FailSession)
+    rs = RiverService()
+    res = _run_sync_coro(rs.get_river_discharge(11.4064, 76.6932))
+    assert res["available"] is False
+    assert res["data_quality"] == "unavailable"
+    assert res["is_fallback"] is True
+
+
+def test_routing_service_fallback_when_offline(monkeypatch):
+    import osmnx as ox
+    from app.services.routing_service import RoadRoutingService
+
+    monkeypatch.setattr(ox, "graph_from_point", lambda *_a, **_kw: (_ for _ in ()).throw(RuntimeError("offline")))
+    rr = RoadRoutingService()
+    out = rr.compute_route(11.3530, 76.7959, 11.3600, 76.8000)
+    assert out["road_network_checked"] is False
+    assert out["route_safety_status"] == "UNVERIFIED_STRAIGHT_LINE_DEMO"

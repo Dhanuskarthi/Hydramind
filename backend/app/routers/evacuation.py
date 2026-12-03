@@ -10,9 +10,11 @@ citizen app can call it independently (lighter payload).
 from datetime import datetime, timezone
 from fastapi import APIRouter, Query
 from app.services.decision_engine import DecisionEngine
+from app.services.routing_service import RoadRoutingService
 
 router = APIRouter(prefix="/api/v1", tags=["evacuation"])
 decision = DecisionEngine()
+road_router = RoadRoutingService()
 
 
 @router.get("/evacuation-route")
@@ -40,13 +42,23 @@ async def get_evacuation_route(
         village_centroids=village_centroids,
     )
 
+    road_result = {"road_network_checked": False, "flood_road_avoidance": False, "route_safety_status": "UNVERIFIED_STRAIGHT_LINE_DEMO"}
+    if lat is not None and lon is not None:
+        s_lon, s_lat = demo_shelters[0]["geometry"]["coordinates"]
+        road_result = road_router.compute_route(lat, lon, s_lat, s_lon)
+
     return {
         "village": village,
         "routes": routes,
         "is_demo": True,
-        "road_network_checked": False,
-        "flood_road_avoidance": False,
-        "route_safety_status": "UNVERIFIED_STRAIGHT_LINE_DEMO",
+        "road_network_checked": road_result.get("road_network_checked", False),
+        "flood_road_avoidance": road_result.get("flood_road_avoidance", False),
+        "route_safety_status": road_result.get("route_safety_status", "UNVERIFIED_STRAIGHT_LINE_DEMO"),
+        "road_path": road_result.get("route_coordinates"),
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "note": "Demo shelter Euclidean distance only. Road-network passability and flood-road avoidance are not verified.",
+        "note": (
+            "Road-graph route computed via OSMnx/NetworkX."
+            if road_result.get("road_network_checked")
+            else "Demo shelter Euclidean distance only. Road-network passability and flood-road avoidance are not verified."
+        ),
     }

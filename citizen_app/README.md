@@ -1,5 +1,5 @@
-# citizen_app (Flutter Scaffold — Planned)
+# citizen_app (Flutter Client)
 
-> **Status**: Unmodified `flutter create` starter template. It is **not yet connected** to the HydraMind FastAPI backend (`/api/v1/alerts`, `/api/v1/evacuation-route`).
-
-Keeping this folder as a placeholder for future mobile client integration.
+Connects to the HydraMind FastAPI backend (`HYDRAMIND_API_URL`, defaulting to `https://hydramind.onrender.com`):
+- Queries `GET /api/v1/current-conditions/{lat}/{lon}` using device GPS (with Nilgiris fallback if GPS is unavailable).
+- Displays `OFFLINE / DEMO` when the backend is unreachable rather than fabricating critical alerts.

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.config import settings
+from app.db import persist_alert_draft
 
 router = APIRouter(prefix="/api/v1", tags=["alerts"])
 
@@ -73,8 +74,10 @@ async def draft_alert(
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
     _ALERTS.append(entry)
+    persisted_db = await persist_alert_draft(entry)
     return {
         "status": "drafted",
+        "persisted_to_db": persisted_db,
         "note": "alert drafting (dispatch integration planned)",
         "alert": entry,
     }

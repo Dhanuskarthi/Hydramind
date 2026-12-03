@@ -7,6 +7,7 @@ from app.config import settings
 from app.services.osm_service import OSMService
 from app.services.dem_service import DEMService
 from app.services.rainfall_service import RainfallService
+from app.services.river_service import RiverService
 from app.services.soil_service import SoilService
 from app.services.risk_engine import RiskEngine
 from app.utils.cache import BoundedTTLCache
@@ -20,6 +21,7 @@ _RISK_CACHE = BoundedTTLCache(max_entries=16, ttl_seconds=900)
 osm_service = OSMService()
 dem_service = DEMService()
 rainfall_service = RainfallService()
+river_service = RiverService()
 soil_service = SoilService()
 risk_engine = RiskEngine()
 
@@ -87,16 +89,24 @@ async def get_risk_map(district_name: str):
     return payload
 
 
+@router.get("/river-levels/{lat}/{lon}")
+async def get_river_levels(lat: float, lon: float):
+    """Real-time & 7-day river discharge (m^3/s) from Open-Meteo GloFAS."""
+    return await river_service.get_river_discharge(lat, lon)
+
+
 @router.get("/current-conditions/{lat}/{lon}")
 async def get_current_conditions(lat: float, lon: float):
-    """Point-level real-time weather + soil snapshot (no grid needed)."""
+    """Point-level real-time weather, river discharge, and soil snapshot."""
     rainfall = await rainfall_service.get_forecast(lat, lon)
     radar_meta = await rainfall_service.get_current_rainfall(lat, lon)
+    river = await river_service.get_river_discharge(lat, lon)
     soil = soil_service.get_soil_properties(lat, lon)
 
     return {
         "location": {"lat": lat, "lon": lon},
         "rainfall": rainfall,
+        "river_discharge": river,
         "wind": {
             "speed_kmh": rainfall.get("wind_speed_kmh", 0),
             "direction_deg": rainfall.get("wind_direction_deg", 0),

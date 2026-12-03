@@ -3,6 +3,13 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+const String _apiBaseUrl = String.fromEnvironment(
+  'HYDRAMIND_API_URL',
+  defaultValue: 'https://hydramind.onrender.com',
+);
 
 void main() {
   runApp(const HydraMindApp());
@@ -67,20 +74,62 @@ class _CitizenDashboardState extends State<CitizenDashboard> {
 
     if (permission == LocationPermission.deniedForever) return;
 
-    // Simulate finding user location (The Nilgiris by default)
-    setState(() {
-      _currentPosition = const LatLng(11.4064, 76.6932);
-    });
+    final pos = await Geolocator.getCurrentPosition(
+      desiredAccuracy: LocationAccuracy.medium,
+    ).catchError((_) => Position(
+      longitude: 76.6932,
+      latitude: 11.4064,
+      timestamp: DateTime.now(),
+      accuracy: 0,
+      altitude: 0,
+      heading: 0,
+      speed: 0,
+      speedAccuracy: 0,
+      altitudeAccuracy: 0,
+      headingAccuracy: 0,
+    ));
 
-    // Simulate background risk check
-    Timer(const Duration(seconds: 4), () {
-      if (mounted) {
-        setState(() {
-          _riskLevel = "CRITICAL_RISK";
-        });
+    if (!mounted) return;
+    setState(() {
+      _currentPosition = LatLng(pos.latitude, pos.longitude);
+    });
+    await _fetchLiveBackendRisk(pos.latitude, pos.longitude);
+  }
+
+  Future<void> _fetchLiveBackendRisk(double lat, double lon) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    try {
+      final condUri = Uri.parse('$_apiBaseUrl/api/v1/current-conditions/$lat/$lon');
+      final req = await client.getUrl(condUri);
+      final resp = await req.close();
+      if (resp.statusCode != 200) {
+        throw HttpException('HTTP ${resp.statusCode}');
+      }
+      final body = await resp.transform(utf8.decoder).join();
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      final rainfall = (data['rainfall'] as Map<String, dynamic>?) ?? {};
+      final rainMm = (rainfall['current_rainfall_mm'] as num?)?.toDouble() ?? 0.0;
+      final isFallback = rainfall['is_fallback'] == true;
+
+      if (!mounted) return;
+      setState(() {
+        _offlineMode = isFallback;
+        _riskLevel = rainMm >= 64.5
+            ? 'CRITICAL_RISK'
+            : (rainMm >= 25.0 ? 'HIGH_RISK' : 'MONITORING');
+      });
+      if (_riskLevel == 'CRITICAL_RISK') {
         _showEvacuationAlert();
       }
-    });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _offlineMode = true;
+        _riskLevel = 'OFFLINE / DEMO';
+      });
+    } finally {
+      client.close();
+    }
   }
 
   void _showEvacuationAlert() {

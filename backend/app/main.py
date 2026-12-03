@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime, timezone
 
 from app.config import settings
+from app.db import close_db_pool, init_db_pool
 from app.routers import risk, alerts, villages, predict, evacuation, historical
 
 logger = logging.getLogger("hydramind.startup")
@@ -48,6 +49,7 @@ async def lifespan(_app: FastAPI):
             logger.warning("[MODEL STARTUP] %s: LOADED from %s", name.upper(), settings.MODEL_DIR)
         else:
             logger.warning("[MODEL STARTUP] %s: FALLBACK (artifact missing or failed in %s)", name.upper(), settings.MODEL_DIR)
+    await init_db_pool()
     refresh_task = None
     if settings.ENABLE_BACKGROUND_REFRESH:
         refresh_task = asyncio.create_task(_background_refresh_loop())
@@ -60,6 +62,7 @@ async def lifespan(_app: FastAPI):
                 await refresh_task
             except asyncio.CancelledError:
                 pass
+        await close_db_pool()
 
 
 app = FastAPI(
