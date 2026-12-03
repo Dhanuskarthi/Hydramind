@@ -90,12 +90,13 @@ class OSMService:
             return grid
 
         grid = grid.copy()
-        centroids = grid.geometry.centroid
+        utm_crs = grid.estimate_utm_crs() if grid.crs else "EPSG:32643"
+        centroids = grid.to_crs(utm_crs).geometry.centroid
 
-        grid["dist_to_river_m"] = self._distance_to_nearest(centroids, osm_data.get("rivers"))
-        grid["dist_to_drain_m"] = self._distance_to_nearest(centroids, osm_data.get("drainage"))
-        grid["dist_to_hospital_m"] = self._distance_to_nearest(centroids, osm_data.get("hospitals"))
-        grid["dist_to_shelter_m"] = self._distance_to_nearest(centroids, osm_data.get("shelters"))
+        grid["dist_to_river_m"] = self._distance_to_nearest(centroids, osm_data.get("rivers"), utm_crs)
+        grid["dist_to_drain_m"] = self._distance_to_nearest(centroids, osm_data.get("drainage"), utm_crs)
+        grid["dist_to_hospital_m"] = self._distance_to_nearest(centroids, osm_data.get("hospitals"), utm_crs)
+        grid["dist_to_shelter_m"] = self._distance_to_nearest(centroids, osm_data.get("shelters"), utm_crs)
 
         grid["drainage_density"] = self._density_per_cell(grid, osm_data.get("drainage"))
         grid["building_density"] = self._density_per_cell(grid, osm_data.get("buildings"), is_lines=False)
@@ -104,12 +105,17 @@ class OSMService:
         return grid
 
     @staticmethod
-    def _distance_to_nearest(centroids, features: gpd.GeoDataFrame | None):
+    def _distance_to_nearest(centroids, features: gpd.GeoDataFrame | None, target_crs=None):
         if features is None or len(features) == 0:
             return [1000.0] * len(centroids)
         try:
-            union = features.geometry.unary_union
-            return [pt.distance(union) * 111_000 for pt in centroids]
+            feats = features
+            if target_crs is not None and feats.crs is not None:
+                feats = feats.to_crs(target_crs)
+                union = feats.geometry.unary_union
+                return [float(pt.distance(union)) for pt in centroids]
+            union = feats.geometry.unary_union
+            return [float(pt.distance(union)) * 111_000 for pt in centroids]
         except Exception:
             return [1000.0] * len(centroids)
 

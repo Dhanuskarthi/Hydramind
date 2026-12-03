@@ -142,17 +142,30 @@ def test_alerts_auth_and_rate_limit():
     for i in range(5):
         out = _run_sync_coro(
             alerts.draft_alert(
-                alerts.AlertDraftRequest(village="Coonoor", message=f"Draft alert #{i+1}"),
+                alerts.AlertDraftRequest(village=f"Coonoor-{i+1}", message=f"Draft alert #{i+1}"),
                 req,
                 x_api_key="ci-test-key",
             )
         )
-        assert out["status"] == "drafted"
+        assert out["status"] == "draft"
+        assert out["deduplicated"] is False
+
+    # Duplicate within 15 min is suppressed (before or after rate limit; test with fresh IP)
+    req2 = Request({"type": "http", "client": ("10.0.0.2", 5000), "headers": []})
+    d1 = _run_sync_coro(alerts.draft_alert(alerts.AlertDraftRequest(village="Kallar", message="Heavy rain"), req2, x_api_key="ci-test-key"))
+    d2 = _run_sync_coro(alerts.draft_alert(alerts.AlertDraftRequest(village="Kallar", message="Heavy rain"), req2, x_api_key="ci-test-key"))
+    assert d1["deduplicated"] is False
+    assert d2["deduplicated"] is True
+
+    # Approve alert lifecycle
+    approved = _run_sync_coro(alerts.approve_alert(d1["alert"]["id"], x_api_key="ci-test-key"))
+    assert approved["status"] == "approved"
+    assert approved["dispatched"] is False
 
     with pytest.raises(HTTPException) as limited:
         _run_sync_coro(
             alerts.draft_alert(
-                alerts.AlertDraftRequest(village="Coonoor", message="Over limit"),
+                alerts.AlertDraftRequest(village="OverLimit", message="Over limit"),
                 req,
                 x_api_key="ci-test-key",
             )
@@ -258,3 +271,27 @@ def test_routing_service_fallback_when_offline(monkeypatch):
     out = rr.compute_route(11.3530, 76.7959, 11.3600, 76.8000)
     assert out["road_network_checked"] is False
     assert out["route_safety_status"] == "UNVERIFIED_STRAIGHT_LINE_DEMO"
+
+
+def test_data_quality_validator():
+    from app.services.data_quality import DataQualityValidator
+
+    assert DataQualityValidator.validate_coordinates(11.4, 76.7) == []
+    assert len(DataQualityValidator.validate_coordinates(120.0, 200.0)) == 2
+    assert DataQualityValidator.detect_duplicates(["2026-01-01T00:00", "2026-01-01T00:00"]) == 1
+
+    rep = DataQualityValidator.validate_rainfall_payload(
+        {"current_rainfall_mm": -5.0, "soil_moisture_pct": 110.0}, 11.4, 76.7
+    )
+    assert rep["valid"] is False
+    assert any("outlier_rainfall" in x for x in rep["issues"])
+
+
+def test_gis_utm_flood_extent_sqkm():
+    from app.gis.flood_risk_fusion import FloodRiskFusion
+    from shapely.geometry import box
+    import geopandas as gpd
+
+    gdf = gpd.GeoDataFrame(geometry=[box(76.69, 11.40, 76.70, 11.41)], crs="EPSG:4326")
+    area_sqkm = FloodRiskFusion.compute_flood_extent_sqkm(gdf)
+    assert 0.5 < area_sqkm < 2.0

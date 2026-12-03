@@ -119,11 +119,26 @@ class FloodRiskFusion:
             from shapely.geometry import shape  # noqa: PLC0415
 
             polys = [shape(g) for g in geoms]
+            polys = [p if p.is_valid else p.buffer(0) for p in polys]
             merged = unary_union(polys)
             return gpd.GeoDataFrame(geometry=[merged], crs=crs)
         except Exception as exc:  # noqa: BLE001
             logger.warning("mask_to_polygons failed: %s", exc)
             return gpd.GeoDataFrame(geometry=[], crs=crs)
+
+    @staticmethod
+    def compute_flood_extent_sqkm(flood_polygons: gpd.GeoDataFrame | None) -> float:
+        """Compute accurate flooded area in km^2 using an estimated UTM projection."""
+        if flood_polygons is None or flood_polygons.empty:
+            return 0.0
+        try:
+            utm_crs = flood_polygons.estimate_utm_crs() if flood_polygons.crs else "EPSG:32643"
+            proj = flood_polygons.to_crs(utm_crs)
+            area_m2 = float(proj.geometry.area.sum())
+            return round(area_m2 / 1_000_000.0, 4)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("compute_flood_extent_sqkm failed: %s", exc)
+            return 0.0
 
     # ------------------------------------------------------------------
     # Step 3 – Overlay: find affected villages and infrastructure

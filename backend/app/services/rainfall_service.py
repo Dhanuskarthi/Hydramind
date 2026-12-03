@@ -11,6 +11,8 @@ import logging
 from datetime import datetime, timezone
 import aiohttp
 
+from app.services.data_quality import DataQualityValidator
+
 logger = logging.getLogger(__name__)
 
 RAINVIEWER_URL = "https://api.rainviewer.com/public/weather-maps.json"
@@ -113,8 +115,16 @@ class RainfallService:
             )
             fetched_at = datetime.now(timezone.utc).isoformat()
 
-            return {
+            rain_1h = forecast_precip[0] if forecast_precip else 0.0
+            rain_3h = sum(forecast_precip[:3]) if forecast_precip else 0.0
+            rain_6h = sum(forecast_precip[:6]) if forecast_precip else 0.0
+            rain_24h = sum(forecast_precip[:24]) if forecast_precip else 0.0
+            rain_72h_past = sum(past_precip[-72:]) if past_precip else 0.0
+            dup_count = DataQualityValidator.detect_duplicates([str(t) for t in hourly_times])
+
+            result = {
                 "current_rainfall_mm": float(current.get("precipitation") or 0.0),
+                "rainfall_intensity_mm_hr": rain_1h,
                 "soil_moisture_pct": float(current.get("soil_moisture_0_to_1cm") or 0.0) * 100.0,
                 "humidity_pct": current.get("relative_humidity_2m"),
                 "celsius": current.get("temperature_2m", 0.0),
@@ -122,18 +132,23 @@ class RainfallService:
                 "wind_speed_kmh": current.get("wind_speed_10m", 0.0),
                 "wind_direction_deg": current.get("wind_direction_10m", 0.0),
                 "wind_gusts_kmh": current.get("wind_gusts_10m", 0.0),
-                "rainfall_1hr_mm": forecast_precip[0] if forecast_precip else 0.0,
-                "rainfall_3hr_mm": sum(forecast_precip[:3]) if forecast_precip else 0.0,
-                "rainfall_24hr_mm": sum(forecast_precip[:24]) if forecast_precip else 0.0,
+                "rainfall_1hr_mm": rain_1h,
+                "rainfall_3hr_mm": rain_3h,
+                "rainfall_6hr_mm": rain_6h,
+                "rainfall_24hr_mm": rain_24h,
+                "rainfall_72hr_past_mm": rain_72h_past,
                 "precipitation_probability_pct": curr_prob,
                 "past_hourly_precipitation": past_precip,
                 "hourly_precipitation": forecast_precip,
+                "duplicate_hourly_timestamps": dup_count,
                 "observation_time": current_time or fetched_at,
                 "fetched_at": fetched_at,
                 "source": "Open-Meteo",
                 "data_quality": "live",
                 "is_fallback": False,
             }
+            result["quality_report"] = DataQualityValidator.validate_rainfall_payload(result, lat, lon)
+            return result
         except Exception as exc:  # noqa: BLE001
             logger.warning("Open-Meteo fetch failed: %s", exc)
             return {

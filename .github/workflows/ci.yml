@@ -26,6 +26,7 @@ jobs:
       - name: Lint & syntax check
         run: |
           ruff check app tests
+          ruff format --check app/utils/cache.py app/services/data_quality.py app/services/river_service.py app/services/routing_service.py
           python -m py_compile app/main.py app/config.py app/routers/predict.py app/routers/alerts.py
       - name: Run pytest
         run: pytest -v
@@ -45,3 +46,19 @@ jobs:
           npm ci
           node --test tests/*.test.mjs
           npm run build
+
+  flutter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: citizen_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.0"
+      - name: Analyze & test
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
