@@ -120,7 +120,7 @@ body, html, #root {
 
 /* ═══ RIGHT SIDEBAR — Layer selection (Windy style) ═══ */
 .w-right-sidebar {
-  position: absolute; top: 50px; right: 10px; z-index: 1200;
+  position: absolute; top: 88px; right: 14px; z-index: 1200;
   display: flex; flex-direction: column; gap: 1px;
 }
 .w-layer-btn {
@@ -330,7 +330,7 @@ body, html, #root {
 
 /* ═══ FLOATING INFO PANEL (click on map) ═══ */
 .w-info-panel {
-  position: absolute; top: 88px; right: 112px; left: auto;
+  position: absolute; top: 88px; right: 200px; left: auto;
   z-index: 1200; min-width: 170px;
   background: rgba(10,14,26,0.92);
   border: 1px solid rgba(56, 189, 248, 0.3);
@@ -1310,6 +1310,8 @@ body, html, #root {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  max-height: 300px;
+  overflow-y: auto;
 }
 
 .legend-section-title {
