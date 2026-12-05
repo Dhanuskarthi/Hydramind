@@ -74,3 +74,18 @@
 
 25. **If you had 2 more months, what would you improve first?**
     Replace synthetic labels with verified GSI Bhukosh landslide points and Copernicus EMS Sentinel-1 flood extents, and evaluate spatial generalization against real historical events.
+
+26. **What is the exact label provenance in HydraMind, and why are synthetic labels still used?**
+    As documented in `ml_models/DATA_SOURCES.md`, `fetch_open_data.py` checks for (1) GSI Bhukosh / NDMA event CSVs, then (2) Copernicus EMS flood extents, and falls back to `nilgiris_landslide_dataset.xlsx` (`SYNTHETIC FALLBACK`) only when neither portal-downloaded file is present. Every metric table explicitly flags this provenance.
+
+27. **How did you prevent data leakage in Phase B's evaluation?**
+    Spatial models are evaluated via `GroupKFold(n_splits=4)` by geographic zone (`Kallar`, `Coonoor`, `Kotagiri`, `Ooty`). Temporal/station models use a strict chronological split (`Train Jun 1–Jul 25`, `Val Jul 26–Aug 12`, `Test Aug 13–Aug 31`); ensemble weights are chosen on **Validation only**, real `Elevation_m` is taken from `Monitoring_Stations` without inventing constant slope/river values, and Test is evaluated once with 1000x bootstrap 95% CIs.
+
+28. **Why apply Platt calibration and show `HIGH / MEDIUM / LOW` confidence tags?**
+    Raw tree probabilities can be poorly calibrated (`OOF Brier = 0.1119`); Platt logit calibration reduces OOF Brier to `0.1065`. Pairing the calibrated probability with a `confidence_tag` (based on margin from 0.50 and whether live Open-Meteo/OSM/DEM sources succeeded) prevents false certainty when a source is in fallback or a cell is near the decision boundary.
+
+29. **How does HydraMind handle false-alarm costs and alert fatigue?**
+    False alarms erode public trust. HydraMind mitigates this by (a) calibrating probabilities, (b) requiring `X-API-Key` + 5 req/min rate limiting + 15-minute deduplication on `/api/v1/alerts/send`, (c) persisting alerts to SQLite with explicit `draft -> approved / rejected` states and an audit log, and (d) keeping external dispatch (`ENABLE_ALERT_DISPATCH`) **off by default**.
+
+30. **How does HydraMind differ from Google Flood Hub or IMD, and what are the ethics of deploying it?**
+    Google Flood Hub focuses on gauged river basins (`Nevo et al., 2022`) and IMD issues official regional warnings; HydraMind is a district-scale (150 m) open-data research prototype for ungauged/steep hill corridors. Ethically, a student/research prototype must never impersonate official authorities—hence persistent `DEMO / Research Prototype` disclaimers and human-in-the-loop alert approval. If real GSI/Copernicus labels are supplied, the first step is re-running `evaluate_and_train.py` on those observed events before any field pilot.

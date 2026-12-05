@@ -32,6 +32,7 @@ Conventional flood advisories operate at coarse district or river-basin scales (
 | 7 | India Meteorological Department (IMD) | Ongoing | Heavy Rainfall Thresholds (`>= 64.5 mm/24h`) | Standard national operational trigger used as HydraMind's ablation baseline. |
 | 8 | Poggio et al. (ISRIC SoilGrids) | 2021 | Global 250 m Soil Property Maps (*SOIL*) | Provides open clay/sand/permeability estimates used in runoff infiltration scoring. |
 | 9 | Boeing (OSMnx) | 2017 | Street & Hydrological Network Extraction | Enables programmatic OpenStreetMap river, drain, road, hospital, and shelter queries. |
+| 10 | Lundberg et al. / Platt | 2020 / 1999 | TreeSHAP & Platt Probability Calibration | Exact per-cell feature attribution (`pred_contribs`) and post-hoc sigmoid calibration of tree probabilities. |
 
 ---
 
@@ -130,7 +131,7 @@ All figures are reproduced by `ml_models/evaluate_and_train.py` and recorded in 
 
 ## 9. Testing Chapter
 
-All 9 automated tests in `backend/tests/test_hydramind.py` passed (`9/9`):
+All **23 backend tests** (`backend/tests/test_hydramind.py` and `test_lstm_parity.py`) and **3 frontend tests** (`frontend/tests/*.test.mjs`) passed after Phase C:
 
 | Test ID | Test Name | Verification Target | Observed Result |
 |---|---|---|---|
@@ -140,9 +141,13 @@ All 9 automated tests in `backend/tests/test_hydramind.py` passed (`9/9`):
 | TC-04 | `test_models_load_and_feature_schema` | 12-col schema + XGBoost/LSTM load | PASS |
 | TC-05 | `test_health_and_model_status` | `/health` ok & `/model-status` reports `loaded` | PASS |
 | TC-06 | `test_predict_custom_schema_and_boundaries` | Rejects negative rain; returns `source` & indicative note | PASS |
-| TC-07 | `test_alerts_auth_and_rate_limit` | 401 on bad key, `drafted` on valid key, 429 on 6th req | PASS |
+| TC-07 | `test_alerts_auth_and_rate_limit` | 401 on bad key, `draft` on valid key, dedup, 429 on 6th req | PASS |
 | TC-08 | `test_historical_2009_sensor_and_illustrative_flag` | 2009 uses Cartosat-1 (not Sentinel-1) + `illustrative` | PASS |
 | TC-09 | `test_osm_never_substitutes_other_city` | Returns `None` on failed non-Nilgiris OSM lookup | PASS |
+| TC-10 | `test_lstm_numpy_matches_committed_keras_fixture` + live TF | NumPy/h5py matches Keras within `1e-4` (`4.17e-07` measured) | PASS |
+| TC-11 | `test_phase_c_calibration_shap_and_confidence` | Platt calibration, top-3 TreeSHAP drivers, confidence tags | PASS |
+| TC-12 | `test_phase_c_history_districts_and_alert_workflow` | SQLite history log, Wayanad/Chennai support, 400 unsupported, alert reject+audit | PASS |
+| TC-13 | `test_phase_c_security_headers_and_size_limit` | Security headers (`nosniff`, `DENY`) + `413` on `> 2 MB` payload | PASS |
 
 ---
 
@@ -158,15 +163,15 @@ All 9 automated tests in `backend/tests/test_hydramind.py` passed (`9/9`):
 ## 11. Limitations, Future Scope & References
 
 ### Limitations
-- Current training labels are synthetic/illustrative proxies; field accuracy is unverified against observed GSI/NDMA flood events.
-- `unet.pt` is not trained/included yet (`unet: fallback`).
-- Alert drafting stores drafts in memory without live SMS/WhatsApp/siren dispatch.
-- `citizen_app/` is an unconnected Flutter starter template.
+- **Label Provenance (`ml_models/DATA_SOURCES.md`):** Training and evaluation labels are synthetic/rule-derived proxies (`SYNTHETIC FALLBACK`) because GSI Bhukosh and Copernicus EMS event files are not bundled; field accuracy is unverified against observed disasters.
+- **Spatial & Temporal Extent:** Station records cover 4 Nilgiris stations (`RS01`–`RS04`) over June–August 2024; 9 spatial terrain features are unavailable at station points and dropped from the station ablation.
+- **U-Net & Dispatch:** `unet.pt` is absent (`unet: fallback`); alert workflow persists to SQLite with approve/reject/audit log, while external SMS/WhatsApp dispatch remains behind `ENABLE_ALERT_DISPATCH=false`.
+- **No Operational Validation:** Not validated against official IMD/NDMA warnings; prototype only.
 
 ### Future Scope
-- Join verified GSI Bhukosh landslide points and Sentinel-1 SAR water masks.
-- Persist grids and predictions in PostgreSQL/PostGIS (`database/schema.sql`).
-- Integrate Twilio/FCM alert dispatch and connect the Flutter citizen app.
+- Join verified GSI Bhukosh landslide points and Copernicus EMS Sentinel-1 water masks (`ml_models/data/`).
+- Enable PostgreSQL/PostGIS persistence (`database/schema.sql`) for multi-year monitoring datasets.
+- Wire a live SMS/FCM provider into `dispatch_provider_stub` after operational pilot sign-off.
 
 ### References
 1. Hochreiter, S., & Schmidhuber, J. (1997). Long Short-Term Memory. *Neural Computation*, 9(8), 1735–1780.
@@ -175,5 +180,7 @@ All 9 automated tests in `backend/tests/test_hydramind.py` passed (`9/9`):
 4. Nevo, S., et al. (2022). Flood forecasting with machine learning models in an operational framework. *HESS*, 26, 4013–4032.
 5. Twele, A., et al. (2016). Sentinel-1-based flood mapping: a fully automated processing chain. *Int. J. Remote Sensing*, 37(13).
 6. Poggio, L., et al. (2021). SoilGrids 2.0: producing soil information for the globe. *SOIL*, 7, 217–240.
-7. ISRO Bhuvan (`https://bhuvan.nrsc.gov.in/`) & GSI Bhukosh (`https://bhukosh.gsi.gov.in/`).
-8. Open-Meteo Historical & Forecast API (`https://open-meteo.com/`).
+7. Lundberg, S. M., et al. (2020). From local explanations to global understanding with explainable AI for trees. *Nature Machine Intelligence*, 2, 56–67.
+8. Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. *Advances in Large Margin Classifiers*.
+9. ISRO Bhuvan (`https://bhuvan.nrsc.gov.in/`) & GSI Bhukosh (`https://bhukosh.gsi.gov.in/`).
+10. Open-Meteo Historical & Forecast API (`https://open-meteo.com/`).

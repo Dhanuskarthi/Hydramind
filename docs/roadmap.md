@@ -16,3 +16,16 @@ Trackable milestones (ready to convert into GitHub Issues):
    - Log live Open-Meteo feature distributions and prediction confidence to detect seasonal/monsoon distribution shift.
 7. **[Infra] Cold-Start Mitigation**
    - Configure scheduled uptime health pings (`/health`) or upgrade hosting tier to eliminate Render free-tier sleep latency.
+
+---
+
+## Creating GitHub Issues (`gh` CLI)
+
+Run after pushing `v1.1` on a machine with GitHub CLI authenticated (`gh auth login`):
+
+```bash
+gh issue create --title "[Data] Join Verified GSI Bhukosh & Copernicus EMS Labels" --body "Populate ml_models/data/gsi_bhukosh_nilgiris_events.csv or copernicus_ems_flood_extent.geojson per ml_models/DATA_SOURCES.md and re-run evaluate_and_train.py."
+gh issue create --title "[Database] Migrate SQLite Monitoring & Alerts to PostgreSQL/PostGIS" --body "Connect database/schema.sql in production for multi-year prediction_history and alert_audit_log persistence."
+gh issue create --title "[Safety/Comms] Wire Live SMS/WhatsApp Provider into dispatch_provider_stub" --body "Implement provider adapter behind ENABLE_ALERT_DISPATCH=true after operational sign-off."
+gh issue create --title "[Infra] Configure Scheduled Uptime Health Ping" --body "Ping /health every 14 minutes or upgrade Render tier to eliminate free-tier cold starts."
+```

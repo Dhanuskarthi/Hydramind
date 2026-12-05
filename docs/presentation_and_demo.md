@@ -26,16 +26,20 @@
 - **Content**: Label Provenance: `SYNTHETIC FALLBACK`. `GroupKFold` (4 Nilgiris zones, 1000x bootstrap CI): XGBoost `F1 = 0.590 [0.546, 0.632]`, `ROC-AUC = 0.846 [0.826, 0.867]`; LogReg (12f) `F1 = 0.611`, RF `F1 = 0.562`. Temporal Train/Val/Test (`n=76` test, real station `Elevation_m` only): LogReg `F1 = 0.900`, RF `0.842`, XGB `0.842`, LSTM `0.286`, Val-selected ensemble (`0.00/1.00`) `0.842`. Top SHAP: Rainfall, Elevation, River Distance.
 - **Speaker Notes**: Emphasize leakage-free evaluation (spatial `GroupKFold` + chronological Train/Val/Test with validation-only weight selection, real station elevation without invented terrain constants, and honest comparison against non-rule baselines).
 
-### Slide 7: Data Honesty, Safety & Engineering Guardrails
-- **Content**: `DEMO / SAMPLE DATA` banner, IST data age, `/api/v1/model-status` footer, no fake OSM geography, `X-API-Key` + rate-limited `/alerts/send`, 9 pytest checks + GitHub Actions CI.
-- **Speaker Notes**: Show how disaster software requires extra safety engineering against silent fallbacks and fake alerts.
+### Slide 7: Data Honesty, Explainability & Engineering Guardrails
+- **Content**: `DEMO / SAMPLE DATA` banner, Platt-calibrated probabilities + `HIGH/MEDIUM/LOW` confidence, per-cell TreeSHAP "Why" panel, `/api/v1/history` sparkline, per-source status pills (`Open-Meteo`, `OSM`, `DEM`), SQLite alert approve/reject + audit log, 23 backend + 3 frontend tests, Python 3.11/3.12 CI.
+- **Speaker Notes**: Show how disaster software requires extra safety engineering against silent fallbacks, uncalibrated scores, and fake alerts.
 
-### Slide 8: Live Demo Walkthrough
-- **Content**: Map hotspots, pulsing danger cells, Risk Summary modal, Custom AI Predictor (`source: xgboost`).
+### Slide 8: Multi-District Generalization, Security & Performance
+- **Content**: Precomputed `Wayanad` (1,656 cells) alongside `The Nilgiris` & `Chennai`; unsupported districts blocked (`400`); restricted CORS + 2 MB size cap + security headers; Cold `/predict` `14.2 s` vs Warm `0.15 ms`, peak Python alloc `15.7 MB` (fits 512 MB Render).
+- **Speaker Notes**: Highlight portability beyond one district and measured free-tier memory discipline.
+
+### Slide 9: Live Demo Walkthrough
+- **Content**: Map hotspots, pulsing danger cells + TreeSHAP popup, Risk Summary modal, Custom AI Predictor (`source: xgboost`).
 - **Speaker Notes**: Transition to the 3-minute live demo.
 
-### Slide 9: Limitations & Future Scope
-- **Content**: Real GSI/Sentinel-1 labels, PostGIS persistence, SMS/WhatsApp dispatch, Flutter `citizen_app` wiring.
+### Slide 10: Limitations & Future Scope
+- **Content**: Synthetic fallback label provenance (`ml_models/DATA_SOURCES.md`), joining real GSI/Copernicus labels, PostGIS persistence, enabling `ENABLE_ALERT_DISPATCH`.
 - **Speaker Notes**: Conclude with concrete next steps.
 
 ---
@@ -51,4 +55,14 @@
 - **2:00 – 2:45 | Custom AI Predictor**:
   Open **AI Predictor**, select the *Coonoor Ghat Flash Flood* preset, note the *Client Indicative Preview*, then click **Run Backend Model (XGBoost + LSTM)**. Show the returned `source: xgboost, lstm` and `(indicative estimate)` labels on depth/surge.
 - **2:45 – 3:00 | Engineering & Close**:
-  Briefly mention `docs/metrics.md` (spatial `GroupKFold` + ablation) and the 9/9 passing tests in `backend/tests/test_hydramind.py`.
+  Briefly mention `docs/metrics.md` (leakage-free `GroupKFold` + Train/Val/Test with 95% bootstrap CIs) and 23/23 backend + 3/3 frontend passing tests.
+
+---
+
+## Part 3: Backup Screen Recording Checklist (Render Cold-Start Contingency)
+
+Before presenting live, record a 3-minute MP4 fallback in case Render's free-tier container is sleeping or Wi-Fi drops:
+1. Pre-warm `https://hydramind.onrender.com/health` 5 minutes before the viva.
+2. Verify `GET /api/v1/model-status` shows `xgboost: loaded`, `xgboost_calibrated: true`, `lstm: loaded`.
+3. Record: (a) Nilgiris initial baseline + `DEMO` banner, (b) cell popup showing Platt-calibrated probability, `confidence_tag`, and top 3 TreeSHAP drivers, (c) `WindyInfoPanel` sparkline + source status pills, (d) `AI Predictor` backend run, (e) `Wayanad` `/predict` response.
+4. Keep local `uvicorn app.main:app --port 8000` + `npm run dev` ready as an offline backup.
