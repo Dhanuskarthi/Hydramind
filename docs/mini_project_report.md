@@ -2,7 +2,7 @@
 
 ## 1. Abstract (~150 Words)
 
-Monsoon-induced flash floods and slope failures in mountainous districts such as The Nilgiris (Tamil Nadu) develop rapidly, often outpacing coarse regional weather bulletins. **HydraMind** is an open-data, full-stack disaster risk mapping research prototype built with **FastAPI**, **React/Leaflet**, **XGBoost**, and **Keras LSTM**. The system ingests static geospatial layers—OpenStreetMap hydrology/infrastructure and SRTM Digital Elevation Models—onto an adaptive spatial vector grid (150 m target cell size, scaled dynamically for memory safety) and persists them to disk. At inference time, live Open-Meteo rainfall and soil-moisture data are combined with a dual-stream ensemble: an **LSTM temporal rainfall-trend component** (weight `0.35`) and an **XGBoost spatial susceptibility classifier** (weight `0.65`) trained on 12 shared hydrological, terrain, and soil features. Under 4-fold spatial `GroupKFold` validation on synthetic Nilgiris proxy labels, XGBoost achieves `ROC-AUC = 0.846` and `PR-AUC = 0.669`, while the `0.35/0.65` ensemble improves held-out ablation `F1` to `0.552`.
+Monsoon-induced flash floods and slope failures in mountainous districts such as The Nilgiris (Tamil Nadu) develop rapidly, often outpacing coarse regional weather bulletins. **HydraMind** is an open-data, full-stack disaster risk mapping research prototype built with **FastAPI**, **React/Leaflet**, **XGBoost**, and **Keras LSTM**. The system ingests static geospatial layers—OpenStreetMap hydrology/infrastructure and SRTM Digital Elevation Models—onto an adaptive spatial vector grid (150 m target cell size, scaled dynamically for memory safety) and persists them to disk. At inference time, live Open-Meteo rainfall and soil-moisture data are combined with a dual-stream ensemble (runtime default `0.35 LSTM + 0.65 XGBoost`, evaluated alongside non-rule Logistic Regression and Random Forest baselines). Under 4-fold spatial `GroupKFold` validation on synthetic Nilgiris proxy labels (`SYNTHETIC FALLBACK`), XGBoost achieves `ROC-AUC = 0.846 [0.826, 0.867]` and `F1 = 0.590 [0.546, 0.632]`.
 
 ---
 
@@ -111,16 +111,20 @@ sequenceDiagram
 
 ## 8. Model Training & Evaluation Summary
 
-All figures are reproduced by `ml_models/evaluate_and_train.py` and recorded in [`docs/metrics.md`](metrics.md):
-- **XGBoost 4-Fold Spatial `GroupKFold`** (`Kallar`, `Coonoor`, `Kotagiri`, `Ooty`):
-  - `Precision = 0.685`, `Recall = 0.517`, `F1 = 0.590`, `ROC-AUC = 0.846`, `PR-AUC = 0.669`, `Brier = 0.1119`.
+All figures are reproduced by `ml_models/evaluate_and_train.py` and recorded in [`docs/metrics.md`](metrics.md) (**Label Provenance:** `SYNTHETIC FALLBACK`):
+- **Spatial 4-Fold `GroupKFold`** (`Kallar`, `Coonoor`, `Kotagiri`, `Ooty`, `n = 2,018`, 1000x bootstrap 95% CIs):
+  - `Logistic Regression (rain+soil)`: `F1 = 0.551 [0.512, 0.587]`, `ROC-AUC = 0.794 [0.766, 0.819]`, `PR-AUC = 0.605`
+  - `Logistic Regression (12 features)`: `F1 = 0.611 [0.575, 0.646]`, `ROC-AUC = 0.889 [0.871, 0.904]`, `PR-AUC = 0.726`
+  - `Random Forest (12 features)`: `F1 = 0.562 [0.514, 0.603]`, `ROC-AUC = 0.845 [0.823, 0.865]`, `PR-AUC = 0.676`
+  - `XGBoost (12 features)`: `Precision = 0.685`, `Recall = 0.517`, `F1 = 0.590 [0.546, 0.632]`, `ROC-AUC = 0.846 [0.826, 0.867]`, `PR-AUC = 0.669`, `Brier = 0.1119`
 - **Top TreeSHAP Features**: `rainfall_current_rainfall_mm` (`1.5345`), `elevation_m` (`0.9530`), `dist_to_river_m` (`0.7563`), `rainfall_soil_moisture_pct` (`0.4012`), `slope_deg` (`0.3901`).
-- **Ablation (`n = 76` held-out sequences, 11 positives)**:
-  - IMD Threshold (`>= 64.5 mm`): `F1 = 0.429`
-  - LSTM Only: `F1 = 0.286`, `ROC-AUC = 0.663` (repositioned as temporal trend signal)
-  - XGBoost Only: `F1 = 0.529`, `ROC-AUC = 0.884`
-  - **Ensemble (`0.35 LSTM + 0.65 XGBoost`)**: `F1 = 0.552`, `ROC-AUC = 0.913`, `PR-AUC = 0.772`
-- **Measured CPU Latency**: LSTM `1.23 ms`, XGBoost (1 cell) `3.21 ms`, XGBoost (500 cells) `4.27 ms`.
+- **Temporal + Station-Attribute Ablation** (`Train Jun 1–Jul 25`, `Val Jul 26–Aug 12`, `Test Aug 13–Aug 31`, `n = 76` test, 11 positives; real station `Elevation_m` only, unknown terrain dropped):
+  - `Logistic Regression (rain+soil)`: `F1 = 0.900 [0.737, 1.000]`, `ROC-AUC = 0.985 [0.947, 1.000]`
+  - `Random Forest (rain+soil+elev)`: `F1 = 0.842 [0.615, 1.000]`, `ROC-AUC = 0.997 [0.988, 1.000]`
+  - `LSTM Only`: `F1 = 0.286 [0.000, 0.516]`, `ROC-AUC = 0.663 [0.469, 0.831]`
+  - `XGBoost (rain+soil+elev)`: `F1 = 0.842 [0.615, 1.000]`, `ROC-AUC = 0.945 [0.872, 1.000]`
+  - **Val-Selected Ensemble (`0.00 LSTM + 1.00 XGB`)**: `F1 = 0.842 [0.615, 1.000]`, `ROC-AUC = 0.945 [0.872, 1.000]`
+- **Measured CPU Latency**: LSTM `1.25 ms`, XGBoost (1 cell) `3.07 ms`, XGBoost (500 cells) `3.81 ms`.
 
 ---
 

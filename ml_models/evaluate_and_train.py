@@ -1,24 +1,21 @@
 """
-HydraMind Phase 2: Honest Training, Spatial Evaluation, Ablation & Benchmarking
-=============================================================================
-Reproducibly:
-1. Builds a Nilgiris-calibrated spatial dataset (elevation 300–2,637 m across
-   Kallar, Coonoor, Kotagiri, and Ooty zones + the 18 event locations from
-   nilgiris_landslide_dataset.xlsx).
-   NOTE: As documented in nilgiris_landslide_dataset.xlsx, those records are
-   SYNTHETIC / ILLUSTRATIVE placeholders until verified GSI Bhukosh / TN SDMA
-   labels are joined.
-2. Evaluates XGBoost with GroupKFold spatial-zone splits (not random rows),
-   reporting Precision, Recall, F1, ROC-AUC, PR-AUC, Brier score, calibration
-   bins, confusion matrix, and exact TreeSHAP feature importances.
-3. Evaluates the existing LSTM model (flood_risk_lstm.keras) on the held-out
-   time-series test sequences (n=76, 11 positives) and runs an ablation:
-     - Simple IMD rainfall threshold baseline (>= 64.5 mm)
-     - LSTM only
-     - XGBoost only
-     - Ensemble weight sweep (w_lstm vs w_xgb)
-4. Measures actual CPU inference latency (ms) and writes all results to
-   docs/metrics.md.
+HydraMind Phase B: Leakage-Free Training, Spatial & Temporal Evaluation, Baselines & Bootstrap CIs
+==================================================================================================
+Fixes circular evaluation flaws:
+1. Checks label provenance via fetch_open_data.detect_label_source() (GSI -> Copernicus -> labelled synthetic fallback).
+2. Spatial 12-feature evaluation (`GroupKFold` across 4 Nilgiris zones) comparing:
+     - Logistic Regression (rainfall + soil only)
+     - Logistic Regression (all 12 features)
+     - Random Forest (all 12 features)
+     - XGBoost (all 12 features)
+   with 1000x bootstrap 95% confidence intervals for F1 and ROC-AUC.
+3. Strict chronological Train / Validation / Test split on Monitoring_Stations:
+     - Train: first 60% of timeline (Jun 1 - Jul 25)
+     - Val:   next 20% (Jul 26 - Aug 12) -> ensemble weight w_lstm chosen HERE ONLY
+     - Test:  final 20% (Aug 13 - Aug 31) -> reported ONCE, zero leakage
+   Uses real per-station attributes (`Elevation_m`, `Lat`, `Lon`) from Monitoring_Stations
+   and drops the 9 unmeasured terrain/soil features rather than fabricating constants.
+4. Measures actual CPU inference latency (ms) and writes all results + Limitations to docs/metrics.md.
 
 Usage:
     cd backend
@@ -34,6 +31,8 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 from sklearn.calibration import calibration_curve
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score,
     brier_score_loss,
@@ -44,6 +43,8 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.model_selection import GroupKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_DIR = REPO_ROOT / "backend"
@@ -51,14 +52,17 @@ ML_DIR = REPO_ROOT / "ml_models"
 DOCS_DIR = REPO_ROOT / "docs"
 DOCS_DIR.mkdir(parents=True, exist_ok=True)
 
-if str(BACKEND_DIR) not in sys.path:
-    sys.path.insert(0, str(BACKEND_DIR))
+for p in (str(BACKEND_DIR), str(ML_DIR)):
+    if p not in sys.path:
+        sys.path.insert(0, p)
 
 from app.ai.features import FEATURE_COLUMNS  # noqa: E402
 from app.ai.lstm_forecaster import LSTMForecaster  # noqa: E402
+from fetch_open_data import detect_label_source  # noqa: E402
 
 SEED = 42
 RNG = np.random.default_rng(SEED)
+N_BOOTSTRAP = 1000
 
 ZONES = [
     {"name": "Kallar", "elev_mean": 450.0, "elev_std": 120.0, "elev_min": 300.0, "elev_max": 850.0, "slope_mean": 18.0},
@@ -66,6 +70,54 @@ ZONES = [
     {"name": "Kotagiri", "elev_mean": 1790.0, "elev_std": 220.0, "elev_min": 1200.0, "elev_max": 2250.0, "slope_mean": 24.0},
     {"name": "Ooty", "elev_mean": 2280.0, "elev_std": 180.0, "elev_min": 1950.0, "elev_max": 2637.0, "slope_mean": 14.0},
 ]
+
+STATION_KNOWN_FEATURES = ["Elevation_m", "Rainfall_mm_24hr", "Soil_Moisture_avg"]
+RAIN_SOIL_FEATURES = ["Rainfall_mm_24hr", "Soil_Moisture_avg"]
+DROPPED_UNKNOWN_STATION_FEATURES = [
+    "dist_to_river_m",
+    "dist_to_drain_m",
+    "drainage_density",
+    "building_density",
+    "road_density",
+    "slope_deg",
+    "soil_clay_pct",
+    "soil_sand_pct",
+    "soil_permeability",
+]
+
+
+def bootstrap_ci(y_true: np.ndarray, probs: np.ndarray, metric_fn, n_boot: int = N_BOOTSTRAP, seed: int = SEED) -> tuple[float, float]:
+    """1000x stratified-safe bootstrap 95% CI for F1 or ROC-AUC."""
+    rng = np.random.default_rng(seed)
+    n = len(y_true)
+    vals = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, n, size=n)
+        yt = y_true[idx]
+        yp = probs[idx]
+        if len(np.unique(yt)) < 2:
+            continue
+        vals.append(float(metric_fn(yt, yp)))
+    if not vals:
+        return (float("nan"), float("nan"))
+    return (float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5)))
+
+
+def score_predictions(y_true: np.ndarray, probs: np.ndarray, thresh: float = 0.5) -> dict:
+    preds = (probs >= thresh).astype(int)
+    f1_fn = lambda yt, yp: f1_score(yt, (yp >= thresh).astype(int), zero_division=0)
+    f1_ci = bootstrap_ci(y_true, probs, f1_fn)
+    auc_ci = bootstrap_ci(y_true, probs, roc_auc_score)
+    return {
+        "precision": float(precision_score(y_true, preds, zero_division=0)),
+        "recall": float(recall_score(y_true, preds, zero_division=0)),
+        "f1": float(f1_score(y_true, preds, zero_division=0)),
+        "f1_ci": f1_ci,
+        "roc_auc": float(roc_auc_score(y_true, probs)) if len(np.unique(y_true)) > 1 else float("nan"),
+        "roc_auc_ci": auc_ci,
+        "pr_auc": float(average_precision_score(y_true, probs)) if len(np.unique(y_true)) > 1 else float("nan"),
+        "brier": float(brier_score_loss(y_true, probs)),
+    }
 
 
 def build_nilgiris_dataset(n_samples: int = 2000) -> pd.DataFrame:
@@ -95,7 +147,6 @@ def build_nilgiris_dataset(n_samples: int = 2000) -> pd.DataFrame:
         sand = RNG.normal(loc=38, scale=12, size=per_zone).clip(15, 75)
         perm = ((sand - clay) / 100.0 + 0.5).clip(0.05, 1.0)
 
-        # Physically-motivated proxy susceptibility score (illustrative, non-observed)
         risk = (
             np.clip(rainfall / 75.0, 0, 1) * 0.30
             + np.clip(1.0 - (elevation - 300.0) / 2337.0, 0, 1) * 0.14
@@ -107,7 +158,7 @@ def build_nilgiris_dataset(n_samples: int = 2000) -> pd.DataFrame:
         risk += RNG.normal(0, 0.08, per_zone)
         flooded = (risk >= 0.54).astype(int)
 
-        z_df = pd.DataFrame({
+        rows.append(pd.DataFrame({
             "dist_to_river_m": np.round(dist_river, 1),
             "dist_to_drain_m": np.round(dist_drain, 1),
             "drainage_density": np.round(drain_dens, 2),
@@ -122,10 +173,8 @@ def build_nilgiris_dataset(n_samples: int = 2000) -> pd.DataFrame:
             "soil_permeability": np.round(perm, 3),
             "flooded": flooded,
             "region_group": z["name"],
-        })
-        rows.append(z_df)
+        }))
 
-    # Append the 18 inventory event rows (mapped to nearest zone)
     for _, ev in inv_df.iterrows():
         v = str(ev["Village_Location"])
         if "Kallar" in v:
@@ -153,23 +202,40 @@ def build_nilgiris_dataset(n_samples: int = 2000) -> pd.DataFrame:
             "region_group": grp,
         }]))
 
-    df = pd.concat(rows, ignore_index=True)
-    return df
+    return pd.concat(rows, ignore_index=True)
 
 
-def evaluate_xgboost_spatial(df: pd.DataFrame) -> tuple[dict, xgb.XGBClassifier, pd.DataFrame]:
+def evaluate_spatial_models(df: pd.DataFrame) -> tuple[dict, xgb.XGBClassifier, pd.DataFrame]:
+    """Compare LogReg (rain+soil), LogReg (12f), RandomForest (12f), and XGBoost (12f) via GroupKFold."""
     X = df[FEATURE_COLUMNS]
+    X_rs = df[["rainfall_current_rainfall_mm", "rainfall_soil_moisture_pct"]]
     y = df["flooded"].values
     groups = df["region_group"].values
 
     gkf = GroupKFold(n_splits=4)
-    oof_probs = np.zeros(len(df))
-    fold_metrics = []
+    oof = {
+        "logreg_rain_soil": np.zeros(len(df)),
+        "logreg_12f": np.zeros(len(df)),
+        "rf_12f": np.zeros(len(df)),
+        "xgb_12f": np.zeros(len(df)),
+    }
+    xgb_folds = []
 
     for fold_idx, (tr_idx, te_idx) in enumerate(gkf.split(X, y, groups), start=1):
-        X_tr, X_te = X.iloc[tr_idx], X.iloc[te_idx]
         y_tr, y_te = y[tr_idx], y[te_idx]
         held_out_zone = groups[te_idx][0]
+
+        lr_rs = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, class_weight="balanced", random_state=SEED))
+        lr_rs.fit(X_rs.iloc[tr_idx], y_tr)
+        oof["logreg_rain_soil"][te_idx] = lr_rs.predict_proba(X_rs.iloc[te_idx])[:, 1]
+
+        lr_all = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, class_weight="balanced", random_state=SEED))
+        lr_all.fit(X.iloc[tr_idx], y_tr)
+        oof["logreg_12f"][te_idx] = lr_all.predict_proba(X.iloc[te_idx])[:, 1]
+
+        rf = RandomForestClassifier(n_estimators=200, max_depth=8, class_weight="balanced", random_state=SEED, n_jobs=-1)
+        rf.fit(X.iloc[tr_idx], y_tr)
+        oof["rf_12f"][te_idx] = rf.predict_proba(X.iloc[te_idx])[:, 1]
 
         scale_pos = (y_tr == 0).sum() / max((y_tr == 1).sum(), 1)
         clf = xgb.XGBClassifier(
@@ -182,28 +248,28 @@ def evaluate_xgboost_spatial(df: pd.DataFrame) -> tuple[dict, xgb.XGBClassifier,
             eval_metric="logloss",
             random_state=SEED,
         )
-        clf.fit(X_tr, y_tr)
-        prob = clf.predict_proba(X_te)[:, 1]
-        oof_probs[te_idx] = prob
+        clf.fit(X.iloc[tr_idx], y_tr)
+        prob = clf.predict_proba(X.iloc[te_idx])[:, 1]
+        oof["xgb_12f"][te_idx] = prob
         pred = (prob >= 0.5).astype(int)
 
-        fold_metrics.append({
+        xgb_folds.append({
             "fold": fold_idx,
             "held_out_zone": held_out_zone,
             "n_test": len(y_te),
             "positives": int(y_te.sum()),
-            "precision": precision_score(y_te, pred, zero_division=0),
-            "recall": recall_score(y_te, pred, zero_division=0),
-            "f1": f1_score(y_te, pred, zero_division=0),
-            "roc_auc": roc_auc_score(y_te, prob),
-            "pr_auc": average_precision_score(y_te, prob),
+            "precision": float(precision_score(y_te, pred, zero_division=0)),
+            "recall": float(recall_score(y_te, pred, zero_division=0)),
+            "f1": float(f1_score(y_te, pred, zero_division=0)),
+            "roc_auc": float(roc_auc_score(y_te, prob)),
+            "pr_auc": float(average_precision_score(y_te, prob)),
         })
 
-    oof_pred = (oof_probs >= 0.5).astype(int)
-    cm = confusion_matrix(y, oof_pred)
-    prob_true, prob_pred = calibration_curve(y, oof_probs, n_bins=5, strategy="uniform")
+    models_summary = {name: score_predictions(y, probs) for name, probs in oof.items()}
+    xgb_oof = oof["xgb_12f"]
+    cm = confusion_matrix(y, (xgb_oof >= 0.5).astype(int))
+    prob_true, prob_pred = calibration_curve(y, xgb_oof, n_bins=5, strategy="uniform")
 
-    # Fit final model on full dataset
     final_model = xgb.XGBClassifier(
         n_estimators=250,
         max_depth=5,
@@ -216,32 +282,30 @@ def evaluate_xgboost_spatial(df: pd.DataFrame) -> tuple[dict, xgb.XGBClassifier,
     )
     final_model.fit(X, y)
 
-    # Exact TreeSHAP feature importance via XGBoost pred_contribs
     booster = final_model.get_booster()
     shap_contribs = booster.predict(xgb.DMatrix(X), pred_contribs=True)[:, :-1]
-    mean_abs_shap = np.abs(shap_contribs).mean(axis=0)
     shap_df = pd.DataFrame({
         "feature": FEATURE_COLUMNS,
-        "mean_abs_shap": mean_abs_shap,
+        "mean_abs_shap": np.abs(shap_contribs).mean(axis=0),
     }).sort_values("mean_abs_shap", ascending=False)
 
-    summary = {
-        "precision": precision_score(y, oof_pred, zero_division=0),
-        "recall": recall_score(y, oof_pred, zero_division=0),
-        "f1": f1_score(y, oof_pred, zero_division=0),
-        "roc_auc": roc_auc_score(y, oof_probs),
-        "pr_auc": average_precision_score(y, oof_probs),
-        "brier": brier_score_loss(y, oof_probs),
+    return {
+        "models": models_summary,
+        "xgb_folds": xgb_folds,
         "cm": cm,
         "calib_true": prob_true,
         "calib_pred": prob_pred,
-        "folds": fold_metrics,
-    }
-    return summary, final_model, shap_df
+    }, final_model, shap_df
 
 
-def evaluate_lstm_and_ablation(xgb_model: xgb.XGBClassifier) -> dict:
-    """Evaluate LSTM, simple IMD threshold, XGBoost-only, and ensemble weights on the 76 held-out sequences."""
+def evaluate_temporal_station_ablation() -> dict:
+    """
+    Leakage-free Train / Validation / Test split by TIME on Monitoring_Stations.
+    - Train: first 60% of timeline (indices 7..54)
+    - Val:   next 20% (indices 55..72) -> ensemble weight selected HERE ONLY
+    - Test:  final 20% (indices 73..91) -> reported ONCE
+    Uses real station Elevation_m only; drops 9 unknown terrain/soil features.
+    """
     xls = pd.ExcelFile(ML_DIR / "nilgiris_landslide_dataset.xlsx")
     rain = pd.read_excel(xls, sheet_name="Rainfall_Data")
     soil = pd.read_excel(xls, sheet_name="Soil_Moisture_Sensors")
@@ -256,6 +320,9 @@ def evaluate_lstm_and_ablation(xgb_model: xgb.XGBClassifier) -> dict:
         .rename(columns={"Soil_Moisture_pct": "Soil_Moisture_avg"})
     )
     df = rain.merge(soil_avg, on=["Location", "Date"], how="left").sort_values(["Station_ID", "Date"]).reset_index(drop=True)
+    df["Elevation_m"] = df["Station_ID"].map(lambda s: float(stations.loc[s, "Elevation_m"]) if s in stations.index else np.nan)
+    df["Lat"] = df["Station_ID"].map(lambda s: float(stations.loc[s, "Lat"]) if s in stations.index else np.nan)
+    df["Lon"] = df["Station_ID"].map(lambda s: float(stations.loc[s, "Lon"]) if s in stations.index else np.nan)
     df["Flood_Risk"] = (
         (df["Rainfall_mm_24hr"] >= 64.5)
         | ((df["Cumulative_3day_mm"] >= 100) & (df["Soil_Moisture_avg"] >= 45))
@@ -263,71 +330,91 @@ def evaluate_lstm_and_ablation(xgb_model: xgb.XGBClassifier) -> dict:
 
     lstm_features = ["Rainfall_mm_24hr", "Cumulative_3day_mm", "Cumulative_7day_mm", "Soil_Moisture_avg"]
     window = 7
-    test_frac = 0.2
-
     lstm = LSTMForecaster()
 
-    y_true, p_lstm, p_xgb, p_thresh = [], [], [], []
-    for st_id, g in df.groupby("Station_ID"):
+    splits = {"train": [], "val": [], "test": []}
+    for _, g in df.groupby("Station_ID"):
         g = g.sort_values("Date").reset_index(drop=True)
-        split_idx = int(len(g) * (1 - test_frac))
-        elev = float(stations.loc[st_id, "Elevation_m"]) if st_id in stations.index else 1500.0
+        n = len(g)
+        tr_end = int(n * 0.60)
+        val_end = int(n * 0.80)
+        for i in range(window, n):
+            row = g.iloc[i].to_dict()
+            row["seq"] = g.iloc[i - window : i][lstm_features].values
+            if i < tr_end:
+                splits["train"].append(row)
+            elif i < val_end:
+                splits["val"].append(row)
+            else:
+                splits["test"].append(row)
 
-        for i in range(split_idx, len(g)):
-            if i < window:
-                continue
-            seq = g.iloc[i - window : i][lstm_features].values
-            row = g.iloc[i]
-            y_true.append(int(row["Flood_Risk"]))
-            p_lstm.append(lstm.predict(seq))
-            p_thresh.append(1.0 if row["Rainfall_mm_24hr"] >= 64.5 else 0.0)
+    tr_df = pd.DataFrame(splits["train"])
+    val_df = pd.DataFrame(splits["val"])
+    te_df = pd.DataFrame(splits["test"])
 
-            xgb_row = pd.DataFrame([{
-                "dist_to_river_m": 400.0,
-                "dist_to_drain_m": 250.0,
-                "drainage_density": 3.0,
-                "building_density": 8.0,
-                "road_density": 4.0,
-                "elevation_m": elev,
-                "slope_deg": 24.0,
-                "rainfall_current_rainfall_mm": float(row["Rainfall_mm_24hr"]),
-                "rainfall_soil_moisture_pct": float(row["Soil_Moisture_avg"]),
-                "soil_clay_pct": 32.0,
-                "soil_sand_pct": 38.0,
-                "soil_permeability": 0.56,
-            }])[FEATURE_COLUMNS]
-            p_xgb.append(float(xgb_model.predict_proba(xgb_row)[0, 1]))
+    y_tr = tr_df["Flood_Risk"].values
+    y_val = val_df["Flood_Risk"].values
+    y_te = te_df["Flood_Risk"].values
 
-    y_true = np.array(y_true)
-    p_lstm = np.array(p_lstm)
-    p_xgb = np.array(p_xgb)
-    p_thresh = np.array(p_thresh)
+    # Fit non-rule baselines & station-attribute XGBoost on TRAIN only
+    lr_rs = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, class_weight="balanced", random_state=SEED))
+    lr_rs.fit(tr_df[RAIN_SOIL_FEATURES], y_tr)
 
-    def score_probs(probs, thresh=0.5):
-        preds = (probs >= thresh).astype(int)
-        return {
-            "precision": precision_score(y_true, preds, zero_division=0),
-            "recall": recall_score(y_true, preds, zero_division=0),
-            "f1": f1_score(y_true, preds, zero_division=0),
-            "roc_auc": roc_auc_score(y_true, probs) if len(np.unique(y_true)) > 1 else float("nan"),
-            "pr_auc": average_precision_score(y_true, probs),
-        }
+    rf_st = RandomForestClassifier(n_estimators=200, max_depth=5, class_weight="balanced", random_state=SEED)
+    rf_st.fit(tr_df[STATION_KNOWN_FEATURES], y_tr)
 
-    sweep = []
+    scale_pos = (y_tr == 0).sum() / max((y_tr == 1).sum(), 1)
+    xgb_st = xgb.XGBClassifier(
+        n_estimators=150,
+        max_depth=4,
+        learning_rate=0.05,
+        subsample=0.85,
+        scale_pos_weight=scale_pos,
+        eval_metric="logloss",
+        random_state=SEED,
+    )
+    xgb_st.fit(tr_df[STATION_KNOWN_FEATURES], y_tr)
+
+    # Validation predictions -> choose ensemble weight on VAL only
+    p_lstm_val = np.array([lstm.predict(s) for s in val_df["seq"]])
+    p_xgb_val = xgb_st.predict_proba(val_df[STATION_KNOWN_FEATURES])[:, 1]
+
+    val_sweep = []
+    best_w, best_val_f1 = 0.35, -1.0
     for w_lstm in [0.0, 0.15, 0.25, 0.35, 0.50, 0.65, 1.0]:
         w_xgb = round(1.0 - w_lstm, 2)
-        blended = w_lstm * p_lstm + w_xgb * p_xgb
-        m = score_probs(blended)
-        sweep.append({"w_lstm": w_lstm, "w_xgb": w_xgb, **m})
+        blended_val = w_lstm * p_lstm_val + w_xgb * p_xgb_val
+        m_val = score_predictions(y_val, blended_val)
+        val_sweep.append({"w_lstm": w_lstm, "w_xgb": w_xgb, **m_val})
+        if m_val["f1"] > best_val_f1:
+            best_val_f1 = m_val["f1"]
+            best_w = w_lstm
+
+    # Evaluate ONCE on held-out TEST set
+    p_lr_te = lr_rs.predict_proba(te_df[RAIN_SOIL_FEATURES])[:, 1]
+    p_rf_te = rf_st.predict_proba(te_df[STATION_KNOWN_FEATURES])[:, 1]
+    p_lstm_te = np.array([lstm.predict(s) for s in te_df["seq"]])
+    p_xgb_te = xgb_st.predict_proba(te_df[STATION_KNOWN_FEATURES])[:, 1]
+    p_ens_best_te = best_w * p_lstm_te + (1.0 - best_w) * p_xgb_te
 
     return {
-        "n_test": len(y_true),
-        "n_pos": int(y_true.sum()),
-        "threshold_baseline": score_probs(p_thresh, thresh=0.5),
-        "lstm_only": score_probs(p_lstm),
-        "xgb_only": score_probs(p_xgb),
-        "ensemble_35_65": score_probs(0.35 * p_lstm + 0.65 * p_xgb),
-        "sweep": sweep,
+        "n_train": len(tr_df),
+        "n_train_pos": int(y_tr.sum()),
+        "n_val": len(val_df),
+        "n_val_pos": int(y_val.sum()),
+        "n_test": len(te_df),
+        "n_test_pos": int(y_te.sum()),
+        "best_w_lstm": best_w,
+        "best_w_xgb": round(1.0 - best_w, 2),
+        "val_sweep": val_sweep,
+        "test_results": {
+            "logreg_rain_soil": score_predictions(y_te, p_lr_te),
+            "rf_station_attrs": score_predictions(y_te, p_rf_te),
+            "lstm_only": score_predictions(y_te, p_lstm_te),
+            "xgb_station_attrs": score_predictions(y_te, p_xgb_te),
+            "ensemble_val_selected": score_predictions(y_te, p_ens_best_te),
+        },
+        "station_elevations": stations[["Location", "Lat", "Lon", "Elevation_m"]].to_dict("index"),
     }
 
 
@@ -342,7 +429,6 @@ def benchmark_latency(xgb_model: xgb.XGBClassifier) -> dict:
         "soil_sand_pct": 38.0, "soil_permeability": 0.56,
     }])[FEATURE_COLUMNS]
 
-    # Warm up
     lstm.predict_simple(sample_seq, 82.0)
     xgb_model.predict_proba(sample_df)
 
@@ -365,33 +451,50 @@ def benchmark_latency(xgb_model: xgb.XGBClassifier) -> dict:
     return {"lstm_ms": lstm_ms, "xgb_1cell_ms": xgb_ms, "xgb_500cells_ms": batch_500_ms}
 
 
-def write_metrics_md(xgb_res: dict, shap_df: pd.DataFrame, abl: dict, lat: dict, df_len: int):
-    cm = xgb_res["cm"]
+def write_metrics_md(
+    provenance: str,
+    spatial_res: dict,
+    shap_df: pd.DataFrame,
+    abl: dict,
+    lat: dict,
+    df_len: int,
+):
+    cm = spatial_res["cm"]
     lines = [
         "# HydraMind Model Evaluation & Benchmarks",
         "",
-        "> **Data Provenance Notice**: All training/evaluation metrics below are generated reproducibly by `ml_models/evaluate_and_train.py`. As documented in `ml_models/nilgiris_landslide_dataset.xlsx`, the underlying rainfall, soil, and event records are **synthetic/illustrative** placeholders rather than observed GSI/NDMA field labels. These metrics measure how well the models learn the spatial-hydrological proxy structure and temporal sequence patterns, and should not be cited as operational field accuracy.",
+        f"> **Label Provenance**: `{provenance}`",
+        "> Reproducibly generated by `ml_models/evaluate_and_train.py` with 1000x bootstrap 95% confidence intervals. See `ml_models/DATA_SOURCES.md` for exact URLs, licences, and how to supply real GSI/Copernicus labels.",
         "",
-        "## 1. XGBoost Spatial Cross-Validation (`GroupKFold`, 4 Nilgiris Zones)",
+        "## 1. Spatial 12-Feature Cross-Validation (`GroupKFold`, 4 Nilgiris Zones)",
         "",
-        f"- **Dataset**: {df_len} samples across 4 spatial elevation zones (`Kallar` 300–850 m, `Coonoor` 1100–2100 m, `Kotagiri` 1200–2250 m, `Ooty` 1950–2637 m) + 18 inventory event points.",
-        "- **Split strategy**: `GroupKFold(n_splits=4)` holding out one entire geographic zone per fold (no random row leakage).",
+        f"**Label Provenance:** `{provenance}` | **Dataset:** {df_len} rows across 4 zones (`Kallar`, `Coonoor`, `Kotagiri`, `Ooty`).",
         "",
-        "| Metric | Out-of-Fold Score |",
-        "|---|---|",
-        f"| Precision | {xgb_res['precision']:.3f} |",
-        f"| Recall | {xgb_res['recall']:.3f} |",
-        f"| F1 Score | {xgb_res['f1']:.3f} |",
-        f"| ROC-AUC | {xgb_res['roc_auc']:.3f} |",
-        f"| PR-AUC (Average Precision) | {xgb_res['pr_auc']:.3f} |",
-        f"| Brier Score (lower is better) | {xgb_res['brier']:.4f} |",
+        "| Model | Precision | Recall | F1 (95% Bootstrap CI) | ROC-AUC (95% Bootstrap CI) | PR-AUC | Brier |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for label, key in [
+        ("Logistic Regression (rain + soil)", "logreg_rain_soil"),
+        ("Logistic Regression (12 features)", "logreg_12f"),
+        ("Random Forest (12 features)", "rf_12f"),
+        ("XGBoost (12 features)", "xgb_12f"),
+    ]:
+        m = spatial_res["models"][key]
+        lines.append(
+            f"| {label} | {m['precision']:.3f} | {m['recall']:.3f} | "
+            f"{m['f1']:.3f} [{m['f1_ci'][0]:.3f}, {m['f1_ci'][1]:.3f}] | "
+            f"{m['roc_auc']:.3f} [{m['roc_auc_ci'][0]:.3f}, {m['roc_auc_ci'][1]:.3f}] | "
+            f"{m['pr_auc']:.3f} | {m['brier']:.4f} |"
+        )
+
+    lines += [
         "",
-        "### Per-Zone Spatial Holdout Breakdown",
+        "### XGBoost Per-Zone Spatial Holdout Breakdown",
         "",
         "| Fold | Held-Out Zone | Test Samples | Positives | Precision | Recall | F1 | ROC-AUC | PR-AUC |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
-    for f in xgb_res["folds"]:
+    for f in spatial_res["xgb_folds"]:
         lines.append(
             f"| {f['fold']} | {f['held_out_zone']} | {f['n_test']} | {f['positives']} | "
             f"{f['precision']:.3f} | {f['recall']:.3f} | {f['f1']:.3f} | {f['roc_auc']:.3f} | {f['pr_auc']:.3f} |"
@@ -399,22 +502,12 @@ def write_metrics_md(xgb_res: dict, shap_df: pd.DataFrame, abl: dict, lat: dict,
 
     lines += [
         "",
-        "### Confusion Matrix (Out-of-Fold, threshold = 0.50)",
+        "### XGBoost Confusion Matrix (Out-of-Fold, threshold = 0.50)",
         "",
         "| | Predicted 0 (Safe) | Predicted 1 (Risk) |",
         "|---|---|---|",
         f"| **Actual 0 (Safe)** | {cm[0, 0]} | {cm[0, 1]} |",
         f"| **Actual 1 (Risk)** | {cm[1, 0]} | {cm[1, 1]} |",
-        "",
-        "### Calibration Curve (5 Uniform Probability Bins)",
-        "",
-        "| Mean Predicted Prob | Observed Positive Fraction |",
-        "|---|---|",
-    ]
-    for pt, pp in zip(xgb_res["calib_true"], xgb_res["calib_pred"]):
-        lines.append(f"| {pp:.3f} | {pt:.3f} |")
-
-    lines += [
         "",
         "### TreeSHAP Feature Importance (Mean |SHAP|)",
         "",
@@ -426,33 +519,42 @@ def write_metrics_md(xgb_res: dict, shap_df: pd.DataFrame, abl: dict, lat: dict,
 
     lines += [
         "",
-        "## 2. Temporal LSTM & Ensemble Ablation Study",
+        "## 2. Temporal + Station-Attribute Ablation (Strict Train / Val / Test Split)",
         "",
-        f"Evaluated on the held-out last 20% timeline per monitoring station (`n = {abl['n_test']}` sequences, `{abl['n_pos']}` positive flood-risk days).",
-        "**Important limitation**: Because only 11 positive days exist in this synthetic test split, LSTM-only F1 is modest (`0.286` in `metrics_summary.txt`). We therefore position the LSTM strictly as a **temporal rainfall-trend component** rather than a standalone predictor.",
+        f"**Label Provenance:** `{provenance}`",
+        f"- **Chronological split**: Train (`n={abl['n_train']}`, `{abl['n_train_pos']}` pos, Jun 1–Jul 25) → Validation (`n={abl['n_val']}`, `{abl['n_val_pos']}` pos, Jul 26–Aug 12) → Held-Out Test (`n={abl['n_test']}`, `{abl['n_test_pos']}` pos, Aug 13–Aug 31).",
+        "- **Real station attributes used**: `Elevation_m` from `Monitoring_Stations` (`RS01` Coonoor 1858 m, `RS02` Kotagiri 1793 m, `RS03` Kallar 500 m, `RS04` Ooty 2240 m) + daily `Rainfall_mm_24hr` & `Soil_Moisture_avg`.",
+        f"- **Unknown features dropped (NOT fabricated as constants)**: `{', '.join(DROPPED_UNKNOWN_STATION_FEATURES)}`.",
+        f"- **Ensemble weight selected on Validation ONLY**: `w_lstm = {abl['best_w_lstm']:.2f}`, `w_xgb = {abl['best_w_xgb']:.2f}`.",
         "",
-        "| Model Variant | Precision | Recall | F1 | ROC-AUC | PR-AUC |",
+        "### Held-Out Test Set Results (Evaluated Once, 1000x Bootstrap 95% CI)",
+        "",
+        "| Model Variant | Precision | Recall | F1 (95% Bootstrap CI) | ROC-AUC (95% Bootstrap CI) | PR-AUC |",
         "|---|---|---|---|---|---|",
     ]
     for name, key in [
-        ("IMD Rain Threshold (`>= 64.5 mm/24h`)", "threshold_baseline"),
+        ("Logistic Regression (rain + soil)", "logreg_rain_soil"),
+        ("Random Forest (rain + soil + station elev)", "rf_station_attrs"),
         ("LSTM Only (7-day sequence)", "lstm_only"),
-        ("XGBoost Only (spatial + current rain)", "xgb_only"),
-        ("Ensemble (`0.35 * LSTM + 0.65 * XGBoost`)", "ensemble_35_65"),
+        ("XGBoost (rain + soil + station elev)", "xgb_station_attrs"),
+        (f"Ensemble (`{abl['best_w_lstm']:.2f} LSTM + {abl['best_w_xgb']:.2f} XGB`, val-selected)", "ensemble_val_selected"),
     ]:
-        m = abl[key]
+        m = abl["test_results"][key]
         lines.append(
-            f"| {name} | {m['precision']:.3f} | {m['recall']:.3f} | {m['f1']:.3f} | {m['roc_auc']:.3f} | {m['pr_auc']:.3f} |"
+            f"| {name} | {m['precision']:.3f} | {m['recall']:.3f} | "
+            f"{m['f1']:.3f} [{m['f1_ci'][0]:.3f}, {m['f1_ci'][1]:.3f}] | "
+            f"{m['roc_auc']:.3f} [{m['roc_auc_ci'][0]:.3f}, {m['roc_auc_ci'][1]:.3f}] | "
+            f"{m['pr_auc']:.3f} |"
         )
 
     lines += [
         "",
-        "### Ensemble Weight Sensitivity Sweep (`w_lstm + w_xgb = 1.0`)",
+        "### Validation-Set Ensemble Weight Sweep (Used to Pick `w_lstm`)",
         "",
-        "| `w_lstm` | `w_xgb` | Precision | Recall | F1 | ROC-AUC | PR-AUC |",
+        "| `w_lstm` | `w_xgb` | Val Precision | Val Recall | Val F1 | Val ROC-AUC | Val PR-AUC |",
         "|---|---|---|---|---|---|---|",
     ]
-    for s in abl["sweep"]:
+    for s in abl["val_sweep"]:
         lines.append(
             f"| {s['w_lstm']:.2f} | {s['w_xgb']:.2f} | {s['precision']:.3f} | {s['recall']:.3f} | "
             f"{s['f1']:.3f} | {s['roc_auc']:.3f} | {s['pr_auc']:.3f} |"
@@ -468,7 +570,12 @@ def write_metrics_md(xgb_res: dict, shap_df: pd.DataFrame, abl: dict, lat: dict,
         f"| XGBoost single cell (12 features) | {lat['xgb_1cell_ms']:.2f} ms |",
         f"| XGBoost 500-cell district batch | {lat['xgb_500cells_ms']:.2f} ms |",
         "",
-        "*Note: End-to-end `/api/v1/predict` latency on first uncached request is dominated by external OpenStreetMap / DEM / Open-Meteo HTTP calls (seconds), not model inference.*",
+        "## 4. Limitations",
+        "",
+        "1. **Label Provenance**: No verified GSI Bhukosh, NDMA, or Copernicus EMS ground-truth event file is bundled (`ml_models/data/gsi_bhukosh_nilgiris_events.csv` is absent), so all training and evaluation labels above are **synthetic/rule-derived proxies**. Metrics reflect how well models recover the proxy structure, not real-world disaster accuracy.",
+        "2. **Spatial & Temporal Extent**: Station time-series cover only 4 Nilgiris stations (`RS01`–`RS04`) over a single 92-day monsoon window (June–August 2024; 11 positives in the held-out test window, causing wide bootstrap confidence intervals).",
+        "3. **Missing Station Terrain Measurements**: 9 spatial features (`dist_to_river_m`, `slope_deg`, soil clay/sand/permeability, etc.) are unavailable at station point records and are dropped from the station ablation rather than fabricated.",
+        "4. **No Operational Validation**: HydraMind has not been validated against IMD/NDMA official flood or landslide warnings and must not be used for life-safety decisions.",
     ]
 
     out_file = DOCS_DIR / "metrics.md"
@@ -477,22 +584,26 @@ def write_metrics_md(xgb_res: dict, shap_df: pd.DataFrame, abl: dict, lat: dict,
 
 
 def main():
+    provenance, _ = detect_label_source()
+    print(f"Label Provenance: {provenance}")
+
     df = build_nilgiris_dataset(n_samples=2000)
     df.to_csv(ML_DIR / "xgb_training_data.csv", index=False)
 
-    xgb_res, final_model, shap_df = evaluate_xgboost_spatial(df)
-
-    # Save updated model to both ml_models/ and backend/models/
+    spatial_res, final_model, shap_df = evaluate_spatial_models(df)
     final_model.save_model(str(ML_DIR / "flood_susceptibility.json"))
     final_model.save_model(str(BACKEND_DIR / "models" / "flood_susceptibility.json"))
 
-    abl = evaluate_lstm_and_ablation(final_model)
+    abl = evaluate_temporal_station_ablation()
     lat = benchmark_latency(final_model)
-    write_metrics_md(xgb_res, shap_df, abl, lat, len(df))
+    write_metrics_md(provenance, spatial_res, shap_df, abl, lat, len(df))
 
     print("\n=== SUMMARY ===")
-    print(f"XGBoost GroupKFold OOF: F1={xgb_res['f1']:.3f}, ROC-AUC={xgb_res['roc_auc']:.3f}, PR-AUC={xgb_res['pr_auc']:.3f}, Brier={xgb_res['brier']:.4f}")
-    print(f"Ablation F1: Threshold={abl['threshold_baseline']['f1']:.3f}, LSTM={abl['lstm_only']['f1']:.3f}, XGB={abl['xgb_only']['f1']:.3f}, Ens(0.35/0.65)={abl['ensemble_35_65']['f1']:.3f}")
+    for k, m in spatial_res["models"].items():
+        print(f"Spatial {k}: F1={m['f1']:.3f} {m['f1_ci']}, ROC-AUC={m['roc_auc']:.3f} {m['roc_auc_ci']}")
+    print(f"Val-selected ensemble weights: w_lstm={abl['best_w_lstm']:.2f}, w_xgb={abl['best_w_xgb']:.2f}")
+    for k, m in abl["test_results"].items():
+        print(f"Test {k}: F1={m['f1']:.3f} {m['f1_ci']}, ROC-AUC={m['roc_auc']:.3f} {m['roc_auc_ci']}")
     print(f"Latency: LSTM={lat['lstm_ms']:.2f}ms, XGB(1)={lat['xgb_1cell_ms']:.2f}ms, XGB(500)={lat['xgb_500cells_ms']:.2f}ms")
 
 

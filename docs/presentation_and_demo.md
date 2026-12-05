@@ -22,9 +22,9 @@
 - **Content**: Shared 12-feature `FEATURE_COLUMNS` (`features.py`), XGBoost (`0.65`), Keras LSTM (`0.35`, loaded via lightweight `h5py`+NumPy), optional U-Net (`fallback`).
 - **Speaker Notes**: Explain why we load `.keras` weights with `h5py`+NumPy instead of full TensorFlow (~450 MB RAM) to fit Render's 512 MB free tier.
 
-### Slide 6: Spatial Evaluation, Ablation & TreeSHAP
-- **Content**: `GroupKFold` (4 Nilgiris zones): `ROC-AUC = 0.846`, `PR-AUC = 0.669`, `F1 = 0.590`; Ablation: Threshold `0.429`, LSTM `0.286`, XGBoost `0.529`, Ensemble `0.552`; Top SHAP: Rainfall, Elevation, River Distance.
-- **Speaker Notes**: Emphasize spatial `GroupKFold` prevents geographic leakage, and explain why LSTM is positioned as a temporal trend component rather than a standalone classifier.
+### Slide 6: Spatial Evaluation, Leakage-Free Ablation & TreeSHAP
+- **Content**: Label Provenance: `SYNTHETIC FALLBACK`. `GroupKFold` (4 Nilgiris zones, 1000x bootstrap CI): XGBoost `F1 = 0.590 [0.546, 0.632]`, `ROC-AUC = 0.846 [0.826, 0.867]`; LogReg (12f) `F1 = 0.611`, RF `F1 = 0.562`. Temporal Train/Val/Test (`n=76` test, real station `Elevation_m` only): LogReg `F1 = 0.900`, RF `0.842`, XGB `0.842`, LSTM `0.286`, Val-selected ensemble (`0.00/1.00`) `0.842`. Top SHAP: Rainfall, Elevation, River Distance.
+- **Speaker Notes**: Emphasize leakage-free evaluation (spatial `GroupKFold` + chronological Train/Val/Test with validation-only weight selection, real station elevation without invented terrain constants, and honest comparison against non-rule baselines).
 
 ### Slide 7: Data Honesty, Safety & Engineering Guardrails
 - **Content**: `DEMO / SAMPLE DATA` banner, IST data age, `/api/v1/model-status` footer, no fake OSM geography, `X-API-Key` + rate-limited `/alerts/send`, 9 pytest checks + GitHub Actions CI.

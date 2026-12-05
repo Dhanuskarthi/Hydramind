@@ -48,14 +48,13 @@ Traditional flood models fail frontline emergency workers because:
 
 ## 📊 Measured Model Performance & Benchmarks
 
-All metrics below are generated reproducibly by [`ml_models/evaluate_and_train.py`](ml_models/evaluate_and_train.py) and logged in [`docs/metrics.md`](docs/metrics.md):
+All metrics below are generated reproducibly by [`ml_models/evaluate_and_train.py`](ml_models/evaluate_and_train.py) and logged in [`docs/metrics.md`](docs/metrics.md). **Label Provenance:** `SYNTHETIC FALLBACK` (rule-derived proxy; no GSI/Copernicus file in `ml_models/data/`).
 
-| Benchmark | Measured Result | Notes |
+| Benchmark | Measured Result (95% Bootstrap CI) | Notes |
 |---|---|---|
-| **XGBoost Spatial CV** (`GroupKFold`, 4 Nilgiris zones) | **ROC-AUC `0.846`**, **PR-AUC `0.669`**, **F1 `0.590`** | Evaluated on synthetic Nilgiris proxy labels (300–2,637 m elevation), holding out entire geographic zones |
-| **Temporal LSTM Only** (`n=76` test sequences, 11 positives) | **F1 `0.286`**, **ROC-AUC `0.663`** | Repositioned as a temporal rainfall-trend component rather than a standalone predictor |
-| **Ensemble (`0.35 LSTM + 0.65 XGBoost`)** | **F1 `0.552`**, **ROC-AUC `0.913`**, **PR-AUC `0.772`** | Outperforms IMD rain threshold (`F1 0.429`), LSTM-only (`0.286`), and XGBoost-only (`0.529`) on the ablation split |
-| **CPU Inference Latency** (measured local) | **LSTM `1.23 ms`**, **XGBoost (1 cell) `3.21 ms`**, **XGBoost (500 cells) `4.27 ms`** | Excludes uncached external OSM/DEM/Open-Meteo HTTP calls |
+| **Spatial `GroupKFold` (4 Nilgiris zones, 12 features)** | **XGBoost:** F1 `0.590 [0.546, 0.632]`, ROC-AUC `0.846 [0.826, 0.867]`<br>**LogReg (12f):** F1 `0.611 [0.575, 0.646]`, ROC-AUC `0.889 [0.871, 0.904]`<br>**Random Forest (12f):** F1 `0.562 [0.514, 0.603]`, ROC-AUC `0.845 [0.823, 0.865]`<br>**LogReg (rain+soil):** F1 `0.551 [0.512, 0.587]`, ROC-AUC `0.794 [0.766, 0.819]` | Evaluated on synthetic Nilgiris proxy labels (`n=2,018`), holding out entire geographic zones |
+| **Temporal + Station Ablation (`Train/Val/Test` by time, `n=76` test)** | **LogReg (rain+soil):** F1 `0.900 [0.737, 1.000]`, ROC-AUC `0.985`<br>**Random Forest (rain+soil+elev):** F1 `0.842 [0.615, 1.000]`, ROC-AUC `0.997`<br>**XGBoost (rain+soil+elev):** F1 `0.842 [0.615, 1.000]`, ROC-AUC `0.945`<br>**LSTM Only:** F1 `0.286 [0.000, 0.516]`, ROC-AUC `0.663`<br>**Val-Selected Ensemble (`0.00 LSTM + 1.00 XGB`):** F1 `0.842`, ROC-AUC `0.945` | Uses real station `Elevation_m` only (unknown terrain dropped, not fabricated); ensemble weight selected on Validation split only |
+| **CPU Inference Latency** (measured local) | **LSTM `1.25 ms`**, **XGBoost (1 cell) `3.07 ms`**, **XGBoost (500 cells) `3.81 ms`** | Excludes uncached external OSM/DEM/Open-Meteo HTTP calls |
 
 ---
 
