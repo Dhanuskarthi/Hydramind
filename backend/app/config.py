@@ -4,6 +4,7 @@ All values can be overridden via a `.env` file (copy `.env.example` -> `.env`).
 """
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 
 load_dotenv()

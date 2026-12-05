@@ -9,6 +9,7 @@ pipeline still runs (the risk engine treats missing terrain as neutral).
 import logging
 import os
 import tempfile
+
 import numpy as np
 import rasterio
 import requests

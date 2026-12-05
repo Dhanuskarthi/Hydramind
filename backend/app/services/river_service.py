@@ -4,10 +4,12 @@ River Discharge & Flood-Stage Service (Open-Meteo GloFAS Flood API)
 Free, key-less global river discharge telemetry (m³/s) from Copernicus GloFAS
 via Open-Meteo (`https://flood-api.open-meteo.com/v1/flood`).
 """
+
 from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
+
 import aiohttp
 
 logger = logging.getLogger(__name__)

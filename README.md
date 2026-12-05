@@ -83,7 +83,7 @@ All metrics below are generated reproducibly by [`ml_models/evaluate_and_train.p
   * **4-Card Vital Metrics**: Peak 24h rainfall, soil saturation %, vulnerable population count, active shelter beds.
   * **Spatial Risk Distribution Bar**: Visual breakdown of critical, high, medium, and low cells.
   * **Settlement Vulnerability Table**: Prioritized ranking of vulnerable villages (Coonoor, Kallar, Ketti, Kotagiri, Ooty).
-  * **Actionable SOP Checklist**: Automated directives for sirens, NDRF boat deployment, and road closures.
+  * **Actionable SOP Checklist**: Prototype response checklist for local preparedness, evacuation staging, and road-closure coordination.
 
 ### 4. 🧭 Precision Map Keys & Legend
 * Exact probability brackets with impact definitions:
@@ -126,7 +126,7 @@ flowchart TD
     subgraph AI["3. Dual-Stream Neural Ensemble"]
         C1["LSTM Recurrent Forecaster\n(Temporal Rainfall Surge)\nWeight: 35%"]
         C2["XGBoost Geospatial Classifier\n(Terrain & Slope Susceptibility)\nWeight: 65%"]
-        C3["U-Net Segmentation\n(Sentinel-1 SAR Inundation Mask)"]
+        C3["U-Net Segmentation\n(SAR/optical imagery, optional)"]
     end
 
     subgraph GIS["4. Spatial Fusion & Decision Engine"]
@@ -165,8 +165,8 @@ HydraMind avoids monolithic black-box models by using **late decision-level fusi
 │ 2. XGBoost       │ Rain forecast + DEM slope  │ HOW LIKELY: Cell-by-cell    │
 │    Classifier    │ + river dist + soil clay%  │ flood susceptibility (0-1)  │
 ├──────────────────┼────────────────────────────┼─────────────────────────────┤
-│ 3. PyTorch U-Net │ Sentinel-1 SAR imagery     │ WHERE: Optional pixel mask  │
-│    Segmentor     │ (VV/VH bands) + DEM mask   │ (fallback when unet.pt N/A) │
+│ 3. PyTorch U-Net │ SAR/optical imagery        │ WHERE: Optional pixel mask  │
+│    Segmentor     │ (optional, model absent)   │ (fallback when unet.pt N/A) │
 └──────────────────┴────────────────────────────┴─────────────────────────────┘
 ```
 
@@ -259,7 +259,7 @@ DevOps / Cloud:      Docker  •  Render Web Services  •  Vercel
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
-* Python 3.10, 3.11, or 3.12
+* Python 3.11 (Render production runtime; CI also tests 3.11 & 3.12)
 * Node.js 18+ and npm
 * Git
 
@@ -294,25 +294,17 @@ npm run dev
 
 ---
 
-### Option 2: Production Single-Service Deployment (Render / Docker)
+### Option 2: Production Single-Service Deployment (Render / Multi-Stage Docker)
 
-The backend is configured to statically serve the compiled React frontend from `backend/static/` for unified, single-port deployment:
+Render and Docker use the root multi-stage [`Dockerfile`](Dockerfile) (Node 20 builds `frontend/dist/` and copies it into `python:3.11-slim` at `/app/static`), so `backend/static/` and `dist/` are never committed to Git:
 
 ```bash
-# 1. Build the production React assets
-cd frontend
-npm run build
-
-# 2. Copy build into backend static directory
-# Windows PowerShell:
-Copy-Item -Recurse -Force dist\* ..\backend\static\
-# Linux / macOS:
-cp -r dist/* ../backend/static/
-
-# 3. Launch unified server
-cd ../backend
-uvicorn app.main:app --host 0.0.0.0 --port 10000
+# Build and run unified container locally (mirrors Render runtime)
+docker build -t hydramind .
+docker run -p 10000:10000 -e PORT=10000 hydramind
 ```
+
+For manual local single-port testing without Docker, build `frontend/dist/` and copy it into the ignored `backend/static/` directory (or run `make build`), then start `uvicorn app.main:app --host 0.0.0.0 --port 10000`.
 
 ---
 

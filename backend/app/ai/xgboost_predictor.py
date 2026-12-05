@@ -6,15 +6,19 @@ and scores each 150m grid cell with a flood probability (0–1).
 
 Role in the pipeline
 --------------------
-  Inputs (one row per grid cell):
-    - rain_forecast_mm   ← from LSTMForecaster
-    - elevation_m        ← from DEMService
-    - slope_deg          ← from DEMService
-    - dist_to_river_m    ← from OSMService
-    - soil_moisture_pct  ← from RainfallService (Open-Meteo)
-    - drainage_density   ← from OSMService
-    - soil_clay_pct      ← from SoilService
-    - soil_permeability  ← from SoilService
+  Inputs (one row per grid cell, matching `app.ai.features.FEATURE_COLUMNS` — 12 features):
+    - dist_to_river_m              ← from OSMService
+    - dist_to_drain_m              ← from OSMService
+    - drainage_density             ← from OSMService
+    - building_density             ← from OSMService
+    - road_density                 ← from OSMService
+    - elevation_m                  ← from DEMService
+    - slope_deg                    ← from DEMService
+    - rainfall_current_rainfall_mm ← from RainfallService (Open-Meteo)
+    - rainfall_soil_moisture_pct   ← from RainfallService (Open-Meteo)
+    - soil_clay_pct                ← from SoilService
+    - soil_sand_pct                ← from SoilService
+    - soil_permeability            ← from SoilService
 
   Output: flood_probability (0–1)  per cell
 

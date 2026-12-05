@@ -1,4 +1,3 @@
-from __future__ import annotations
 """
 OpenStreetMap layer.
 
@@ -7,7 +6,10 @@ rivers, streams, drains, buildings, roads, hospitals, shelters.
 It never provides rainfall or any real-time data - that comes from
 rainfall_service.py.
 """
+from __future__ import annotations
+
 import logging
+
 import geopandas as gpd
 import osmnx as ox
 

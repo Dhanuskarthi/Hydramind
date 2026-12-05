@@ -12,6 +12,7 @@ venv_app/
 # Node
 node_modules/
 dist/
+backend/static/
 frontend/temp.png
 frontend/temp.txt
 

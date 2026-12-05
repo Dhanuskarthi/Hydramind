@@ -4,12 +4,12 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException
 
 from app.config import settings
-from app.services.osm_service import OSMService
 from app.services.dem_service import DEMService
+from app.services.osm_service import OSMService
 from app.services.rainfall_service import RainfallService
+from app.services.risk_engine import RiskEngine
 from app.services.river_service import RiverService
 from app.services.soil_service import SoilService
-from app.services.risk_engine import RiskEngine
 from app.utils.cache import BoundedTTLCache
 from app.utils.grid import create_grid
 from app.utils.grid_cache import load_static_grid, save_static_grid
@@ -45,7 +45,10 @@ async def get_risk_map(district_name: str):
     else:
         osm_data = osm_service.fetch_district_data(place)
         if osm_data is None:
-            raise HTTPException(status_code=404, detail=f"Could not resolve district '{district_name}' on OpenStreetMap")
+            raise HTTPException(
+                status_code=404,
+                detail=f"Could not resolve district '{district_name}' on OpenStreetMap",
+            )
 
         bounds = tuple(osm_data["boundary"].total_bounds)
         grid = create_grid(bounds, cell_size_m=settings.GRID_SIZE_METERS)

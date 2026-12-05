@@ -12,15 +12,20 @@ Run with:
     uvicorn app.main:app --reload
 """
 import asyncio
-from contextlib import asynccontextmanager
 import logging
+import os
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from datetime import datetime, timezone
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import settings
 from app.db import close_db_pool, init_db_pool
-from app.routers import risk, alerts, villages, predict, evacuation, historical
+from app.routers import alerts, evacuation, historical, predict, risk, villages
 
 logger = logging.getLogger("hydramind.startup")
 
@@ -48,7 +53,11 @@ async def lifespan(_app: FastAPI):
         if status == "loaded":
             logger.warning("[MODEL STARTUP] %s: LOADED from %s", name.upper(), settings.MODEL_DIR)
         else:
-            logger.warning("[MODEL STARTUP] %s: FALLBACK (artifact missing or failed in %s)", name.upper(), settings.MODEL_DIR)
+            logger.warning(
+                "[MODEL STARTUP] %s: FALLBACK (artifact missing or failed in %s)",
+                name.upper(),
+                settings.MODEL_DIR,
+            )
     await init_db_pool()
     refresh_task = None
     if settings.ENABLE_BACKGROUND_REFRESH:
@@ -94,11 +103,6 @@ async def health():
 
 
 # ---- Static Frontend Serving (Single-origin / Render deployment) ----
-import os
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
-from starlette.exceptions import HTTPException as StarletteHTTPException
-
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
 
 if os.path.isdir(STATIC_DIR):

@@ -1,8 +1,9 @@
 """Bounded in-memory TTL-LRU cache to prevent unbounded RAM growth."""
+
 from __future__ import annotations
 
-from collections import OrderedDict
 import time
+from collections import OrderedDict
 from typing import Any, Optional
 
 

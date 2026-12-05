@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """
 /api/v1/predict  —  Full multi-model prediction pipeline endpoint
 ==================================================================
@@ -18,30 +16,30 @@ This single endpoint orchestrates the entire AI pipeline:
 The result is a comprehensive GeoJSON + decision payload that the
 React dashboard and Flutter app consume directly.
 """
+from __future__ import annotations
+
 import hashlib
 import json
 import logging
 from datetime import datetime, timezone
 from typing import List, Optional
-from pydantic import BaseModel, Field
 
 from fastapi import APIRouter, Body, HTTPException, Query
+from pydantic import BaseModel, Field
 
+from app.ai.lstm_forecaster import LSTMForecaster
+from app.ai.unet_segmentor import UNetSegmentor
+from app.ai.xgboost_predictor import FEATURE_COLUMNS, XGBoostPredictor
 from app.config import settings
-from app.services.osm_service import OSMService
+from app.gis.flood_risk_fusion import FloodRiskFusion
+from app.services.decision_engine import DecisionEngine
 from app.services.dem_service import DEMService
+from app.services.osm_service import OSMService
 from app.services.rainfall_service import RainfallService
 from app.services.soil_service import SoilService
 from app.utils.cache import BoundedTTLCache
 from app.utils.grid import create_grid
 from app.utils.grid_cache import load_static_grid, save_static_grid
-
-from app.ai.lstm_forecaster import LSTMForecaster
-from app.ai.xgboost_predictor import XGBoostPredictor, FEATURE_COLUMNS
-from app.ai.unet_segmentor import UNetSegmentor
-
-from app.gis.flood_risk_fusion import FloodRiskFusion
-from app.services.decision_engine import DecisionEngine
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +72,9 @@ async def predict_flood_risk(
     """
     sat_hash = "none"
     if satellite_image is not None:
-        if len(satellite_image) > 1024 or (satellite_image and isinstance(satellite_image[0], list) and len(satellite_image[0]) > 1024):
+        if len(satellite_image) > 1024 or (
+            satellite_image and isinstance(satellite_image[0], list) and len(satellite_image[0]) > 1024
+        ):
             raise HTTPException(413, "satellite_image exceeds maximum allowed dimensions (1024x1024)")
         sat_hash = hashlib.sha256(json.dumps(satellite_image, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
 
@@ -269,9 +269,6 @@ async def get_infrastructure_risk(
     within `radius_m` of the given coordinates, with their flood risk
     from the nearest grid cell.
     """
-    from app.utils.grid import bbox_from_point  # noqa: PLC0415
-
-    bounds = bbox_from_point(lat, lon, radius_m)
     osm_data = osm_service.fetch_district_data(f"{lat},{lon}")  # rough label
     if osm_data is None:
         return {"hospitals": [], "shelters": [], "message": "No OSM data for this location"}
@@ -329,7 +326,15 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
     blended_risk = float(np.clip(LSTM_WEIGHT * lstm_risk + XGB_WEIGHT * xgb_proba, 0.0, 1.0))
 
     slope_norm = max(0.0, (req.slope_deg - 10.0) / 35.0)
-    landslide_risk = float(np.clip(0.45 * slope_norm + 0.35 * (req.soil_moisture_pct / 100.0) + 0.20 * min(1.0, req.rainfall_24h_mm / 300.0), 0.0, 1.0))
+    landslide_risk = float(
+        np.clip(
+            0.45 * slope_norm
+            + 0.35 * (req.soil_moisture_pct / 100.0)
+            + 0.20 * min(1.0, req.rainfall_24h_mm / 300.0),
+            0.0,
+            1.0,
+        )
+    )
 
     if blended_risk >= 0.85:
         risk_level = "CRITICAL"

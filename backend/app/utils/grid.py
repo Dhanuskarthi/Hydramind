@@ -3,8 +3,8 @@ Utilities to build a regular spatial grid (default 150m cells) over a
 bounding box, which is the common spatial unit every data source
 (OSM, DEM, rainfall, soil...) gets attached to.
 """
-from shapely.geometry import box
 import geopandas as gpd
+from shapely.geometry import box
 
 METERS_PER_DEGREE = 111_000  # rough conversion, fine at village scale
 

@@ -119,7 +119,6 @@ class UNetSegmentor:
 
     def _infer_torch(self, image: np.ndarray, threshold: float) -> np.ndarray:
         torch = self._torch
-        from torchvision.transforms.functional import resize  # noqa: PLC0415
         import torch.nn.functional as F  # noqa: PLC0415, N812
 
         h_orig, w_orig = image.shape[:2]

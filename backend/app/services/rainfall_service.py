@@ -9,6 +9,7 @@ Both are queried concurrently and fused into one dict per location.
 """
 import logging
 from datetime import datetime, timezone
+
 import aiohttp
 
 from app.services.data_quality import DataQualityValidator
@@ -72,7 +73,10 @@ class RainfallService:
         params = {
             "latitude": lat,
             "longitude": lon,
-            "current": "precipitation,rain,soil_moisture_0_to_1cm,relative_humidity_2m,temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
+            "current": (
+                "precipitation,rain,soil_moisture_0_to_1cm,relative_humidity_2m,"
+                "temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
+            ),
             "hourly": "precipitation,precipitation_probability",
             "timezone": "auto",
             "past_days": 7,

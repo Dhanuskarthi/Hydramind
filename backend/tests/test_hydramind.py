@@ -152,8 +152,20 @@ def test_alerts_auth_and_rate_limit():
 
     # Duplicate within 15 min is suppressed (before or after rate limit; test with fresh IP)
     req2 = Request({"type": "http", "client": ("10.0.0.2", 5000), "headers": []})
-    d1 = _run_sync_coro(alerts.draft_alert(alerts.AlertDraftRequest(village="Kallar", message="Heavy rain"), req2, x_api_key="ci-test-key"))
-    d2 = _run_sync_coro(alerts.draft_alert(alerts.AlertDraftRequest(village="Kallar", message="Heavy rain"), req2, x_api_key="ci-test-key"))
+    d1 = _run_sync_coro(
+        alerts.draft_alert(
+            alerts.AlertDraftRequest(village="Kallar", message="Heavy rain"),
+            req2,
+            x_api_key="ci-test-key",
+        )
+    )
+    d2 = _run_sync_coro(
+        alerts.draft_alert(
+            alerts.AlertDraftRequest(village="Kallar", message="Heavy rain"),
+            req2,
+            x_api_key="ci-test-key",
+        )
+    )
     assert d1["deduplicated"] is False
     assert d2["deduplicated"] is True
 
@@ -220,9 +232,10 @@ def test_evacuation_route_honesty_flags():
 
 
 def test_decision_engine_no_hardcoded_075():
-    from app.services.decision_engine import DecisionEngine
-    from shapely.geometry import box
     import geopandas as gpd
+    from shapely.geometry import box
+
+    from app.services.decision_engine import DecisionEngine
 
     de = DecisionEngine()
     gdf = gpd.GeoDataFrame(
@@ -231,7 +244,9 @@ def test_decision_engine_no_hardcoded_075():
         crs="EPSG:4326",
     )
     out = de.compute_rescue_priorities(gdf, {"affected_villages": ["Coonoor"]})
-    assert out[0]["flood_probability"] == pytest.approx([0.91])[0] if isinstance(out[0]["flood_probability"], list) else abs(out[0]["flood_probability"] - 0.91) < 1e-6
+    prob = out[0]["flood_probability"]
+    val = prob[0] if isinstance(prob, list) else prob
+    assert abs(val - 0.91) < 1e-6
 
 
 def test_risk_engine_confidence_and_missing_data():
@@ -247,6 +262,7 @@ def test_risk_engine_confidence_and_missing_data():
 
 def test_river_service_offline_fallback(monkeypatch):
     import aiohttp
+
     from app.services.river_service import RiverService
 
     class _FailSession:
@@ -264,6 +280,7 @@ def test_river_service_offline_fallback(monkeypatch):
 
 def test_routing_service_fallback_when_offline(monkeypatch):
     import osmnx as ox
+
     from app.services.routing_service import RoadRoutingService
 
     monkeypatch.setattr(ox, "graph_from_point", lambda *_a, **_kw: (_ for _ in ()).throw(RuntimeError("offline")))
@@ -288,9 +305,10 @@ def test_data_quality_validator():
 
 
 def test_gis_utm_flood_extent_sqkm():
-    from app.gis.flood_risk_fusion import FloodRiskFusion
-    from shapely.geometry import box
     import geopandas as gpd
+    from shapely.geometry import box
+
+    from app.gis.flood_risk_fusion import FloodRiskFusion
 
     gdf = gpd.GeoDataFrame(geometry=[box(76.69, 11.40, 76.70, 11.41)], crs="EPSG:4326")
     area_sqkm = FloodRiskFusion.compute_flood_extent_sqkm(gdf)

@@ -4,6 +4,7 @@ Used to approximate infiltration / runoff potential.
 """
 import logging
 from datetime import datetime, timezone
+
 import requests
 
 logger = logging.getLogger(__name__)

@@ -8,7 +8,8 @@ NOTE: The GeoJSON `inundation_polygons` in this prototype are illustrative
 approximations for map visualization, not raw satellite-derived vector masks.
 """
 from datetime import datetime, timezone
-from typing import Dict, Any
+from typing import Any, Dict
+
 from fastapi import APIRouter, HTTPException
 
 router = APIRouter(prefix="/api/v1", tags=["historical"])
@@ -33,10 +34,15 @@ SATELLITE_EVENTS: Dict[str, Dict[str, Any]] = {
             "licence": "Open Access / ISRO Bhuvan & GSI Bhukosh",
         },
         "polygons_type": "illustrative",
-        "polygons_note": "Hand-drawn illustrative polygons for prototype visualization; not raw satellite vector masks.",
+        "polygons_note": (
+            "Hand-drawn illustrative polygons for prototype visualization; not raw satellite vector masks."
+        ),
         "rainfall_max_mm": 315.0,
         "soil_moisture_pct": 96.8,
-        "description": "Extreme torrential cloudburst triggering major debris flows, slope failures, and inundation across Coonoor, Kotagiri, and Ooty valleys.",
+        "description": (
+            "Extreme torrential cloudburst triggering major debris flows, slope failures, "
+            "and inundation across Coonoor, Kotagiri, and Ooty valleys."
+        ),
         "inundation_polygons": [
             {
                 "type": "Feature",
@@ -81,7 +87,10 @@ SATELLITE_EVENTS: Dict[str, Dict[str, Any]] = {
         },
         "rainfall_max_mm": 494.0,
         "soil_moisture_pct": 94.5,
-        "description": "Unprecedented monsoon deluge causing severe overflow of Adyar & Cooum rivers, submerging Velachery & Kotturpuram.",
+        "description": (
+            "Unprecedented monsoon deluge causing severe overflow of Adyar & Cooum rivers, "
+            "submerging Velachery & Kotturpuram."
+        ),
         "inundation_polygons": [
             {
                 "type": "Feature",
@@ -126,7 +135,10 @@ SATELLITE_EVENTS: Dict[str, Dict[str, Any]] = {
         },
         "rainfall_max_mm": 310.0,
         "soil_moisture_pct": 98.2,
-        "description": "Massive gate discharge across 35 dams sending extreme floods along Periyar & Chalakudy River deltas.",
+        "description": (
+            "Massive gate discharge across 35 dams sending extreme floods along "
+            "Periyar & Chalakudy River deltas."
+        ),
         "inundation_polygons": [
             {
                 "type": "Feature",
@@ -141,7 +153,11 @@ SATELLITE_EVENTS: Dict[str, Dict[str, Any]] = {
             },
             {
                 "type": "Feature",
-                "properties": {"area": "Kochi International Airport Inundation", "depth_est_m": 1.9, "severity": "HIGH"},
+                "properties": {
+                    "area": "Kochi International Airport Inundation",
+                    "depth_est_m": 1.9,
+                    "severity": "HIGH",
+                },
                 "geometry": {
                     "type": "Polygon",
                     "coordinates": [[
@@ -171,7 +187,9 @@ SATELLITE_EVENTS: Dict[str, Dict[str, Any]] = {
         },
         "rainfall_max_mm": 240.0,
         "soil_moisture_pct": 91.0,
-        "description": "Brahmaputra breach flooding 85% of Kaziranga National Park and 28 districts across Assam valley.",
+        "description": (
+            "Brahmaputra breach flooding 85% of Kaziranga National Park and 28 districts across Assam valley."
+        ),
         "inundation_polygons": [
             {
                 "type": "Feature",
@@ -205,7 +223,9 @@ SATELLITE_EVENTS: Dict[str, Dict[str, Any]] = {
         },
         "rainfall_max_mm": 215.0,
         "soil_moisture_pct": 89.0,
-        "description": "Severe storm waterlogging in capital Patna with Ganga river backing up into urban drainage channels.",
+        "description": (
+            "Severe storm waterlogging in capital Patna with Ganga river backing up into urban drainage channels."
+        ),
         "inundation_polygons": [
             {
                 "type": "Feature",
@@ -239,11 +259,18 @@ SATELLITE_EVENTS: Dict[str, Dict[str, Any]] = {
         },
         "rainfall_max_mm": 153.0,
         "soil_moisture_pct": 86.4,
-        "description": "Yamuna water level reached historical high of 208.66m, overtopping banks into ITO, Ring Road & Old Delhi.",
+        "description": (
+            "Yamuna water level reached historical high of 208.66m, overtopping banks "
+            "into ITO, Ring Road & Old Delhi."
+        ),
         "inundation_polygons": [
             {
                 "type": "Feature",
-                "properties": {"area": "Yamuna Bank, Kashmere Gate & Ring Road", "depth_est_m": 2.1, "severity": "CRITICAL"},
+                "properties": {
+                    "area": "Yamuna Bank, Kashmere Gate & Ring Road",
+                    "depth_est_m": 2.1,
+                    "severity": "CRITICAL",
+                },
                 "geometry": {
                     "type": "Polygon",
                     "coordinates": [[

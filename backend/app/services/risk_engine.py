@@ -8,8 +8,8 @@ trained XGBoost model (see ml_models/train_susceptibility.py) without
 changing the API contract: both return `risk_score` (0-1) and
 `risk_level` per grid cell.
 """
-import numpy as np
 import geopandas as gpd
+import numpy as np
 
 from app.config import settings
 

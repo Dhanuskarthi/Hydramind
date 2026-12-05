@@ -96,7 +96,11 @@ class DecisionEngine:
                 {
                     "village": str(row.get("grid_id", f"Cell-{idx}")),
                     "flood_probability": round(float(row[col]), 3),
-                    "action": "EVACUATE" if float(row[col]) >= 0.65 else ("ALERT" if float(row[col]) >= 0.45 else "MONITOR"),
+                    "action": (
+                        "EVACUATE"
+                        if float(row[col]) >= 0.65
+                        else ("ALERT" if float(row[col]) >= 0.45 else "MONITOR")
+                    ),
                 }
                 for idx, row in top_cells.iterrows()
             ]

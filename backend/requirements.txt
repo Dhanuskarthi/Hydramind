@@ -4,8 +4,8 @@ pydantic==2.7.4
 python-dotenv==1.0.1
 requests==2.32.3
 aiohttp==3.9.5
-numpy==1.26.4
-pandas==2.2.2
+numpy>=1.26.4,<2.0.0
+pandas>=2.2.2,<2.3.0
 geopandas==0.14.4
 shapely==2.0.4
 osmnx==1.9.3

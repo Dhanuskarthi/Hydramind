@@ -6,6 +6,7 @@ to the nearest shelter while penalizing/removing edges intersecting CRITICAL or
 HIGH flood cells. Falls back honestly to straight-line demo distance if the
 OSM road graph is unreachable.
 """
+
 from __future__ import annotations
 
 import logging
