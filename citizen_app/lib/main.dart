@@ -77,7 +77,7 @@ class _CitizenDashboardState extends State<CitizenDashboard> {
     if (permission == LocationPermission.deniedForever) return;
 
     final pos = await Geolocator.getCurrentPosition(
-      desiredAccuracy: LocationAccuracy.medium,
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium),
     ).catchError((_) => Position(
       longitude: 76.6932,
       latitude: 11.4064,
@@ -192,7 +192,9 @@ class _CitizenDashboardState extends State<CitizenDashboard> {
             margin: const EdgeInsets.all(10),
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              color: _offlineMode ? Colors.orange.withOpacity(0.2) : Colors.green.withOpacity(0.2),
+              color: _offlineMode
+                  ? Colors.orange.withValues(alpha: 0.2)
+                  : Colors.green.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: _offlineMode ? Colors.orange : Colors.green),
             ),
@@ -279,7 +281,7 @@ class _CitizenDashboardState extends State<CitizenDashboard> {
                 color: Theme.of(context).colorScheme.surface,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 20, offset: const Offset(0, -5))
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 20, offset: const Offset(0, -5))
                 ],
               ),
               child: Column(
@@ -328,9 +330,9 @@ class _CitizenDashboardState extends State<CitizenDashboard> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: Colors.amber.withOpacity(0.15),
+                      color: Colors.amber.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.amberAccent.withOpacity(0.5)),
+                      border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.5)),
                     ),
                     child: const Text(
                       "DEMO / SAMPLE DATA — Research prototype, not an official warning system.",
