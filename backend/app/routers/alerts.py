@@ -9,6 +9,11 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.db import persist_alert_draft
+from app.services.sqlite_store import (
+    list_alert_audit_log,
+    save_alert,
+    update_alert_status,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["alerts"])
 
@@ -112,14 +117,30 @@ async def draft_alert(
         "timestamp": now_dt.isoformat(),
         "expires_at": (now_dt + timedelta(hours=alert.expires_hours)).isoformat(),
     }
+    db_id = save_alert(entry)
+    entry["id"] = db_id
     _ALERTS.append(entry)
     persisted_db = await persist_alert_draft(entry)
     return {
         "status": "draft",
         "deduplicated": False,
+        "persisted_to_sqlite": True,
         "persisted_to_db": persisted_db,
-        "note": "alert drafting (dispatch integration planned)",
+        "note": "alert drafting (dispatch integration planned; ENABLE_ALERT_DISPATCH=false)",
         "alert": entry,
+    }
+
+
+def dispatch_provider_stub(alert_entry: dict) -> dict:
+    """
+    Documented SMS/WhatsApp provider interface stub.
+    Gated behind settings.ENABLE_ALERT_DISPATCH (OFF by default).
+    """
+    return {
+        "provider": "stub_sms_whatsapp",
+        "dispatched": True,
+        "village": alert_entry["village"],
+        "severity": alert_entry["severity"],
     }
 
 
@@ -128,16 +149,66 @@ async def approve_alert(
     alert_id: int,
     x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
 ):
-    """Promote a draft alert to 'approved' (still awaits external dispatch integration)."""
+    """Promote a draft alert to 'approved'; dispatches only if ENABLE_ALERT_DISPATCH=true."""
     _verify_api_key(x_api_key)
     for entry in _ALERTS:
         if entry["id"] == alert_id:
             entry["status"] = "approved"
+            entry["approved_by"] = "api_key_user"
             entry["approved_at"] = datetime.now(timezone.utc).isoformat()
+            dispatched = False
+            provider = None
+            if settings.ENABLE_ALERT_DISPATCH:
+                stub_res = dispatch_provider_stub(entry)
+                dispatched = bool(stub_res["dispatched"])
+                provider = stub_res["provider"]
+            entry["dispatched"] = dispatched
+            entry["dispatch_provider"] = provider
+            update_alert_status(
+                alert_id,
+                status="approved",
+                actor="api_key_user",
+                dispatched=dispatched,
+                dispatch_provider=provider,
+            )
             return {
                 "status": "approved",
-                "dispatched": False,
-                "note": "Official draft approved; external SMS/FCM dispatch integration planned.",
+                "dispatched": dispatched,
+                "dispatch_provider": provider,
+                "note": (
+                    "Approved and passed to dispatch stub."
+                    if dispatched
+                    else "Official draft approved; dispatch disabled (ENABLE_ALERT_DISPATCH=false)."
+                ),
                 "alert": entry,
             }
     raise HTTPException(status_code=404, detail=f"Alert {alert_id} not found.")
+
+
+@router.post("/alerts/{alert_id}/reject")
+async def reject_alert(
+    alert_id: int,
+    reason: str = "operator_rejected",
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+):
+    """Reject a drafted alert and record the decision in the SQLite audit log."""
+    _verify_api_key(x_api_key)
+    for entry in _ALERTS:
+        if entry["id"] == alert_id:
+            entry["status"] = "rejected"
+            entry["rejected_by"] = "api_key_user"
+            entry["rejected_at"] = datetime.now(timezone.utc).isoformat()
+            update_alert_status(
+                alert_id,
+                status="rejected",
+                actor="api_key_user",
+                details={"reason": reason},
+            )
+            return {"status": "rejected", "alert": entry}
+    raise HTTPException(status_code=404, detail=f"Alert {alert_id} not found.")
+
+
+@router.get("/alerts/audit-log")
+async def get_alert_audit_log(alert_id: Optional[int] = None, limit: int = 100):
+    """Return SQLite audit trail for alert drafts, approvals, and rejections."""
+    return {"items": list_alert_audit_log(alert_id=alert_id, limit=limit)}

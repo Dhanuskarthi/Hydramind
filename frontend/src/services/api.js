@@ -58,6 +58,18 @@ export async function fetchVillages(district) {
   }
 }
 
+export async function fetchHistory(district = "", limit = 20) {
+  try {
+    const q = new URLSearchParams({ limit: String(limit) });
+    if (district) q.set("district", district);
+    const res = await fetchWithTimeout(`${BASE_URL}/api/v1/history?${q.toString()}`, { timeout: 10000 });
+    if (!res.ok) throw new Error(`History request failed: ${res.status}`);
+    return res.json();
+  } catch (err) {
+    return { items: [] };
+  }
+}
+
 export async function fetchCurrentConditions(lat, lon) {
   try {
     const res = await fetchWithTimeout(`${BASE_URL}/api/v1/current-conditions/${lat}/${lon}`);

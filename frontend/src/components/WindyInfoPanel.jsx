@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { fetchHistory } from "../services/api";
 
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -49,6 +50,7 @@ const FILTER_CONFIG = {
 
 export default function WindyInfoPanel({ activeFilter, center }) {
   const [weather, setWeather] = useState(null);
+  const [historyItems, setHistoryItems] = useState([]);
   const [expanded, setExpanded] = useState(false);
 
   const lat = center?.[0] ?? 11.4064;
@@ -57,8 +59,11 @@ export default function WindyInfoPanel({ activeFilter, center }) {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const data = await fetchWeather(lat, lon);
-      if (!cancelled) setWeather(data);
+      const [data, hist] = await Promise.all([fetchWeather(lat, lon), fetchHistory("", 16)]);
+      if (!cancelled) {
+        setWeather(data);
+        setHistoryItems(hist?.items || []);
+      }
     }
     load();
     const timer = setInterval(load, 2 * 60 * 1000);
@@ -87,6 +92,25 @@ export default function WindyInfoPanel({ activeFilter, center }) {
         </span>
         <span className="w-info-label">{cfg.label}</span>
       </div>
+
+      {historyItems.length >= 2 && (
+        <div style={{ marginTop: 6 }} title="Recent /predict mean flood probability trend">
+          <svg width="120" height="24" viewBox="0 0 120 24" style={{ display: "block" }}>
+            <polyline
+              fill="none"
+              stroke="#38bdf8"
+              strokeWidth="1.8"
+              points={historyItems
+                .map((it, idx) => {
+                  const x = (idx / Math.max(1, historyItems.length - 1)) * 116 + 2;
+                  const y = 22 - Math.min(1, Math.max(0, Number(it.mean_probability || 0))) * 20;
+                  return `${x.toFixed(1)},${y.toFixed(1)}`;
+                })
+                .join(" ")}
+            />
+          </svg>
+        </div>
+      )}
 
       {expanded && (
         <div className="w-info-details">

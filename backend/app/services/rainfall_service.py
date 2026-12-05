@@ -7,6 +7,7 @@ Two free, key-less APIs are combined:
 
 Both are queried concurrently and fused into one dict per location.
 """
+import asyncio
 import logging
 from datetime import datetime, timezone
 
@@ -83,12 +84,23 @@ class RainfallService:
             "forecast_days": 2,
         }
         try:
+            data = None
+            last_exc: Exception | None = None
             async with aiohttp.ClientSession() as session:
-                async with session.get(OPEN_METEO_URL, params=params, timeout=15) as resp:
-                    if resp.status != 200:
-                        text = await resp.text()
-                        raise Exception(f"HTTP {resp.status}: {text}")
-                    data = await resp.json()
+                for attempt in range(3):
+                    try:
+                        async with session.get(OPEN_METEO_URL, params=params, timeout=15) as resp:
+                            if resp.status != 200:
+                                text = await resp.text()
+                                raise RuntimeError(f"HTTP {resp.status}: {text}")
+                            data = await resp.json()
+                            break
+                    except Exception as exc:  # noqa: BLE001
+                        last_exc = exc
+                        if attempt < 2:
+                            await asyncio.sleep(0.5 * (2**attempt))
+            if data is None:
+                raise last_exc or RuntimeError("Open-Meteo request failed")
 
             current = data.get("current", {})
             hourly = data.get("hourly", {})

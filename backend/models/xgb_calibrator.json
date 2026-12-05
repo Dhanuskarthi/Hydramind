@@ -1,0 +1,7 @@
+{
+  "method": "platt_logit",
+  "coef": 0.5948995117734152,
+  "intercept": -0.3253105074855362,
+  "oof_brier_before": 0.11194746088417434,
+  "oof_brier_after": 0.10650313749542588
+}

@@ -313,3 +313,82 @@ def test_gis_utm_flood_extent_sqkm():
     gdf = gpd.GeoDataFrame(geometry=[box(76.69, 11.40, 76.70, 11.41)], crs="EPSG:4326")
     area_sqkm = FloodRiskFusion.compute_flood_extent_sqkm(gdf)
     assert 0.5 < area_sqkm < 2.0
+
+
+def test_phase_c_calibration_shap_and_confidence():
+    xgb = XGBoostPredictor()
+    assert xgb.is_calibrated is True
+    row = pd.DataFrame([{col: 10.0 for col in FEATURE_COLUMNS}])[FEATURE_COLUMNS]
+    drivers = xgb.explain_top_features(row, top_k=3)
+    assert len(drivers) == 1
+    assert len(drivers[0]) == 3
+    assert {"feature", "shap", "value", "direction"}.issubset(drivers[0][0].keys())
+
+    assert xgb.compute_confidence_tag(0.90, data_complete=True) == "HIGH"
+    assert xgb.compute_confidence_tag(0.65, data_complete=True) == "MEDIUM"
+    assert xgb.compute_confidence_tag(0.52, data_complete=True) == "LOW"
+    assert xgb.compute_confidence_tag(0.90, data_complete=False) == "LOW"
+
+
+def test_phase_c_history_districts_and_alert_workflow(tmp_path):
+    from app.services.sqlite_store import get_prediction_history, log_prediction
+
+    db_file = tmp_path / "test_hydramind.sqlite"
+    row_id = log_prediction(
+        district="The Nilgiris",
+        rainfall_mm=42.5,
+        soil_moisture_pct=65.0,
+        mean_probability=0.41,
+        max_probability=0.88,
+        p95_probability=0.79,
+        total_cells=100,
+        critical_cells=4,
+        high_cells=12,
+        is_fallback=False,
+        db_path=db_file,
+    )
+    assert row_id >= 1
+    hist = get_prediction_history(district="The Nilgiris", limit=10, db_path=db_file)
+    assert len(hist) == 1
+    assert hist[0]["rainfall_mm"] == pytest.approx(42.5)
+
+    dists = _run_sync_coro(predict.list_supported_districts())
+    names = {d["canonical_name"] for d in dists["districts"]}
+    assert {"The Nilgiris", "Wayanad", "Chennai"}.issubset(names)
+
+    with pytest.raises(HTTPException) as bad_dist:
+        predict._resolve_district_meta("Atlantis")
+    assert bad_dist.value.status_code == 400
+
+    alerts._ALERTS.clear()
+    alerts._REQUEST_TIMESTAMPS.clear()
+    settings.ALERT_API_KEY = "ci-test-key"
+    req = Request({"type": "http", "client": ("10.0.0.9", 5000), "headers": []})
+    draft = _run_sync_coro(
+        alerts.draft_alert(
+            alerts.AlertDraftRequest(village="Wayanad-1", message="Test alert"),
+            req,
+            x_api_key="ci-test-key",
+        )
+    )
+    rej = _run_sync_coro(
+        alerts.reject_alert(draft["alert"]["id"], reason="false_positive", x_api_key="ci-test-key")
+    )
+    assert rej["status"] == "rejected"
+    audit = _run_sync_coro(alerts.get_alert_audit_log(alert_id=draft["alert"]["id"]))
+    assert len(audit["items"]) >= 1
+
+
+def test_phase_c_security_headers_and_size_limit():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    client = TestClient(app)
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.headers.get("x-content-type-options") == "nosniff"
+    assert r.headers.get("x-frame-options") == "DENY"
+
+    r_big = client.post("/api/v1/predict/custom", headers={"Content-Length": str(5 * 1024 * 1024)}, json={})
+    assert r_big.status_code == 413

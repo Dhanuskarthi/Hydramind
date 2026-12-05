@@ -37,6 +37,23 @@ function onEachFeature(feature, layer) {
   const score = Math.round((p.risk_score ?? p.flood_probability ?? 0) * 100);
   const level = p.risk_level || (score >= 85 ? "CRITICAL" : score >= 65 ? "HIGH" : score >= 45 ? "MEDIUM" : score >= 25 ? "LOW" : "MINIMAL");
   const isDanger = level === "CRITICAL" || level === "HIGH";
+  const confTag = p.confidence_tag || "MEDIUM";
+  const calibLabel = p.calibrated ? "Platt-calibrated" : "Uncalibrated";
+  const drivers = Array.isArray(p.top_drivers) ? p.top_drivers.slice(0, 3) : [];
+  const driversHtml = drivers.length
+    ? `<div class="hud-shap-box" style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.12);font-size:11px;">
+        <div style="color:#93c5fd;font-weight:600;margin-bottom:3px;">Why (Top 3 TreeSHAP Drivers):</div>
+        ${drivers
+          .map(
+            (d) =>
+              `<div style="display:flex;justify-content:space-between;gap:8px;">
+                <span>${d.feature} (${d.value})</span>
+                <strong style="color:${d.shap >= 0 ? "#f87171" : "#34d399"}">${d.shap >= 0 ? "+" : ""}${d.shap}</strong>
+              </div>`
+          )
+          .join("")}
+      </div>`
+    : "";
 
   const popupContent = `
     <div class="hud-risk-popup">
@@ -46,6 +63,10 @@ function onEachFeature(feature, layer) {
         <span class="hud-score-badge">${score}%</span>
       </div>
       <div class="hud-popup-body">
+        <div class="hud-metric-row">
+          <span>🎯 Confidence (${calibLabel}):</span>
+          <strong>${confTag}</strong>
+        </div>
         <div class="hud-metric-row">
           <span>🌊 Stream Distance:</span>
           <strong>${p.dist_to_river_m != null ? Math.round(p.dist_to_river_m) + " m" : "Nearby Drainage"}</strong>
@@ -62,6 +83,7 @@ function onEachFeature(feature, layer) {
           <span>🌧️ 24h Rain:</span>
           <strong>${p.rainfall_mm != null ? p.rainfall_mm.toFixed(1) + " mm" : "146.8 mm"}</strong>
         </div>
+        ${driversHtml}
         ${isDanger ? `
           <div class="hud-warning-alert">
             🚨 <strong>DANGER:</strong> Flash inundation & debris flow imminent. Immediate evacuation recommended!

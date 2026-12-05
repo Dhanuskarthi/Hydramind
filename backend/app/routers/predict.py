@@ -37,6 +37,7 @@ from app.services.dem_service import DEMService
 from app.services.osm_service import OSMService
 from app.services.rainfall_service import RainfallService
 from app.services.soil_service import SoilService
+from app.services.sqlite_store import get_prediction_history, log_prediction
 from app.utils.cache import BoundedTTLCache
 from app.utils.grid import create_grid
 from app.utils.grid_cache import load_static_grid, save_static_grid
@@ -44,6 +45,49 @@ from app.utils.grid_cache import load_static_grid, save_static_grid
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["predict"])
+
+# Supported districts with verified spatial extent & provenance metadata (C5)
+SUPPORTED_DISTRICTS: dict[str, dict] = {
+    "nilgiris": {
+        "canonical_name": "The Nilgiris",
+        "state": "Tamil Nadu",
+        "bounds": (76.22, 11.15, 77.05, 11.72),
+        "provenance": "OpenStreetMap + SRTM 30m DEM + Open-Meteo + SoilGrids",
+    },
+    "the nilgiris": {
+        "canonical_name": "The Nilgiris",
+        "state": "Tamil Nadu",
+        "bounds": (76.22, 11.15, 77.05, 11.72),
+        "provenance": "OpenStreetMap + SRTM 30m DEM + Open-Meteo + SoilGrids",
+    },
+    "wayanad": {
+        "canonical_name": "Wayanad",
+        "state": "Kerala",
+        "bounds": (75.77, 11.44, 76.44, 11.98),
+        "provenance": "OpenStreetMap + SRTM 30m DEM + Open-Meteo + SoilGrids",
+    },
+    "chennai": {
+        "canonical_name": "Chennai",
+        "state": "Tamil Nadu",
+        "bounds": (80.10, 12.90, 80.35, 13.25),
+        "provenance": "OpenStreetMap + SRTM 30m DEM + Open-Meteo + SoilGrids",
+    },
+}
+
+
+def _resolve_district_meta(district_name: str) -> dict:
+    key = district_name.strip().lower().replace(", india", "").strip()
+    if key not in SUPPORTED_DISTRICTS:
+        supported = ", ".join(["The Nilgiris", "Wayanad", "Chennai"])
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Unsupported district '{district_name}'. "
+                f"HydraMind currently supports: {supported}."
+            ),
+        )
+    return SUPPORTED_DISTRICTS[key]
+
 
 # Bounded TTL-LRU prediction cache for fast responses and low memory footprint
 _PREDICT_CACHE = BoundedTTLCache(max_entries=16, ttl_seconds=900)
@@ -70,6 +114,7 @@ async def predict_flood_risk(
     """
     Full AI prediction pipeline for a district (cached for fast delivery).
     """
+    district_meta = _resolve_district_meta(district_name)
     sat_hash = "none"
     if satellite_image is not None:
         if len(satellite_image) > 1024 or (
@@ -159,7 +204,9 @@ async def predict_flood_risk(
         "soil_sand_pct": grid.get("soil_sand_pct", pd.Series([sand_val] * n_cells)),
         "soil_permeability": grid.get("soil_permeability", pd.Series([perm_val] * n_cells)),
     })[FEATURE_COLUMNS]
-    xgb_flood_proba = xgb_predictor.predict_proba(feature_df)
+    xgb_raw_proba = xgb_predictor.predict_proba(feature_df, calibrated=False)
+    xgb_flood_proba = xgb_predictor.predict_proba(feature_df, calibrated=True)
+    cell_drivers = xgb_predictor.explain_top_features(feature_df, top_k=3)
 
     # ── Ensemble: LSTM (temporal) + XGBoost (spatial) ─────────────────
     #    LSTM captures "is it going to flood based on recent rain trends?"
@@ -168,10 +215,22 @@ async def predict_flood_risk(
     import numpy as np  # noqa: PLC0415
     LSTM_WEIGHT = 0.35
     XGB_WEIGHT = 0.65
+    rain_ok = not bool(rainfall.get("is_fallback", False))
+    osm_ok = not bool(osm_data.get("data_unavailable"))
+    dem_ok = bool("elevation_m" in grid and grid["elevation_m"].notna().any())
+    data_complete = rain_ok and osm_ok and dem_ok
+
+    grid["raw_probability"] = np.round(np.clip(xgb_raw_proba, 0.0, 1.0), 4)
     grid["flood_probability"] = np.clip(
         LSTM_WEIGHT * lstm_flood_risk + XGB_WEIGHT * xgb_flood_proba,
         0.0, 1.0,
     )
+    grid["calibrated"] = xgb_predictor.is_calibrated
+    grid["confidence_tag"] = [
+        xgb_predictor.compute_confidence_tag(p, data_complete=data_complete)
+        for p in grid["flood_probability"]
+    ]
+    grid["top_drivers"] = cell_drivers
     grid["risk_level"] = pd.cut(
         grid["flood_probability"],
         bins=[0, 0.25, 0.45, 0.65, 0.85, 1.01],
@@ -217,8 +276,29 @@ async def predict_flood_risk(
     risk_map_geojson = json.loads(grid.to_json())
     risk_distribution = grid["risk_level"].value_counts().to_dict()
 
+    now_iso = datetime.now(timezone.utc).isoformat()
+    probs_arr = grid["flood_probability"].to_numpy()
+    crit_count = int(risk_distribution.get("CRITICAL", 0))
+    high_count = int(risk_distribution.get("HIGH", 0))
+    try:
+        log_prediction(
+            district=district_meta["canonical_name"],
+            rainfall_mm=current_rain,
+            soil_moisture_pct=soil_moisture_pct,
+            mean_probability=float(np.mean(probs_arr)) if len(probs_arr) else 0.0,
+            max_probability=float(np.max(probs_arr)) if len(probs_arr) else 0.0,
+            p95_probability=float(np.percentile(probs_arr, 95)) if len(probs_arr) else 0.0,
+            total_cells=len(grid),
+            critical_cells=crit_count,
+            high_cells=high_count,
+            is_fallback=bool(rainfall.get("is_fallback", False)),
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Failed to log prediction history: %s", exc)
+
     payload = {
-        "district": district_name,
+        "district": district_meta["canonical_name"],
+        "district_metadata": district_meta,
         "risk_map": {
             "type": "FeatureCollection",
             "features": risk_map_geojson["features"],
@@ -233,24 +313,41 @@ async def predict_flood_risk(
         "evacuation_routes": evac_routes,
         "alerts": auto_alerts,
         "pipeline_metadata": {
-            "district": district_name,
+            "district": district_meta["canonical_name"],
+            "district_bounds": list(bounds),
+            "district_provenance": district_meta["provenance"],
             "grid_size_m": settings.GRID_SIZE_METERS,
             "total_cells": len(grid),
             "lstm_flood_risk": round(lstm_flood_risk, 3),
             "current_rainfall_mm": round(current_rain, 2),
             "soil_moisture_pct": round(soil_moisture_pct, 1),
             "ensemble_weights": {"lstm": LSTM_WEIGHT, "xgboost": XGB_WEIGHT},
+            "calibrated": xgb_predictor.is_calibrated,
             "risk_distribution": risk_distribution,
             "unet_enabled": include_unet,
             "data_quality": {
                 "rainfall": rainfall.get("data_quality", "unknown"),
                 "rainfall_is_fallback": rainfall.get("is_fallback", False),
                 "soil": soil.get("data_quality", "unknown"),
-                "osm_available": not bool(osm_data.get("data_unavailable")),
-                "dem_available": bool("elevation_m" in grid and grid["elevation_m"].notna().any()),
-                "fetched_at": rainfall.get("fetched_at"),
+                "osm_available": osm_ok,
+                "dem_available": dem_ok,
+                "fetched_at": rainfall.get("fetched_at") or now_iso,
+                "sources": {
+                    "open_meteo": {
+                        "status": "fallback" if rainfall.get("is_fallback") else "live",
+                        "fetched_at": rainfall.get("fetched_at") or now_iso,
+                    },
+                    "osm": {
+                        "status": "cached_or_live" if osm_ok else "unavailable",
+                        "fetched_at": now_iso,
+                    },
+                    "dem": {
+                        "status": "cached_or_live" if dem_ok else "unavailable",
+                        "fetched_at": now_iso,
+                    },
+                },
             },
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": now_iso,
             "models_used": ["LSTM (Keras)", "XGBoost", "U-Net" if include_unet else None],
         },
     }
@@ -318,12 +415,15 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
         "soil_sand_pct": 40.0,
         "soil_permeability": 0.5,
     }])[FEATURE_COLUMNS]
-    xgb_proba = float(xgb_predictor.predict_proba(feature_df)[0])
+    xgb_raw = float(xgb_predictor.predict_proba(feature_df, calibrated=False)[0])
+    xgb_proba = float(xgb_predictor.predict_proba(feature_df, calibrated=True)[0])
     xgb_source = "xgboost" if xgb_predictor.is_loaded else "heuristic"
+    custom_drivers = xgb_predictor.explain_top_features(feature_df, top_k=3)[0]
 
     LSTM_WEIGHT = 0.35
     XGB_WEIGHT = 0.65
     blended_risk = float(np.clip(LSTM_WEIGHT * lstm_risk + XGB_WEIGHT * xgb_proba, 0.0, 1.0))
+    confidence_tag = xgb_predictor.compute_confidence_tag(blended_risk, data_complete=True)
 
     slope_norm = max(0.0, (req.slope_deg - 10.0) / 35.0)
     landslide_risk = float(
@@ -362,6 +462,10 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
             "lstm": lstm_source,
         },
         "flood_probability": round(blended_risk, 3),
+        "raw_xgboost_probability": round(xgb_raw, 3),
+        "calibrated": xgb_predictor.is_calibrated,
+        "confidence_tag": confidence_tag,
+        "top_drivers": custom_drivers,
         "risk_level": risk_level,
         "landslide_susceptibility": round(landslide_risk, 3),
         "estimated_inundation_m": est_depth,
@@ -378,11 +482,31 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
     }
 
 
+@router.get("/history")
+async def get_history(
+    district: Optional[str] = Query(None, description="Optional district filter"),
+    limit: int = Query(50, ge=1, le=500),
+):
+    """Return logged live /predict monitoring history (SQLite)."""
+    items = get_prediction_history(district=district, limit=limit)
+    return {"district": district, "count": len(items), "items": items}
+
+
+@router.get("/districts")
+async def list_supported_districts():
+    """Return supported districts with spatial extent and data provenance metadata."""
+    seen = {}
+    for meta in SUPPORTED_DISTRICTS.values():
+        seen[meta["canonical_name"]] = meta
+    return {"districts": list(seen.values())}
+
+
 @router.get("/model-status")
 async def get_model_status():
     """Report whether each ML model artifact loaded or fell back to a heuristic."""
     return {
         "xgboost": xgb_predictor.status,
+        "xgboost_calibrated": xgb_predictor.is_calibrated,
         "lstm": lstm.status,
         "unet": unet.status,
         "model_dir": str(settings.MODEL_DIR),

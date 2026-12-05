@@ -363,8 +363,8 @@ export default function MapView({
         </button>
       </div>
 
-      {/* ── Honest Model Status Footer ── */}
-      <div className="model-status-footer" title="Live backend model loading status from /api/v1/model-status">
+      {/* ── Honest Model & Source Freshness Footer ── */}
+      <div className="model-status-footer" title="Live backend model & data source status">
         <span className="ms-title">Models:</span>
         {["xgboost", "lstm", "unet"].map((key) => {
           const st = modelStatus?.[key] || "checking";
@@ -375,6 +375,20 @@ export default function MapView({
             </span>
           );
         })}
+        {riskData?.pipeline_metadata?.data_quality?.sources && (
+          <>
+            <span className="ms-title" style={{ marginLeft: 8 }}>Sources:</span>
+            {Object.entries(riskData.pipeline_metadata.data_quality.sources).map(([srcKey, srcVal]) => {
+              const st = srcVal?.status || "unknown";
+              const cls = st === "live" || st === "cached_or_live" ? "ms-loaded" : st === "fallback" ? "ms-fallback" : "ms-offline";
+              return (
+                <span key={srcKey} className={`ms-pill ${cls}`} title={`Fetched: ${srcVal?.fetched_at || "n/a"}`}>
+                  {srcKey.replace("_", "-")}: {st}
+                </span>
+              );
+            })}
+          </>
+        )}
       </div>
 
       {/* ── Historical Satellite Archive Modal ── */}

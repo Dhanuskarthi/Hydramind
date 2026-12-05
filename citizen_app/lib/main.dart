@@ -52,6 +52,8 @@ class _CitizenDashboardState extends State<CitizenDashboard> {
   LatLng? _currentPosition;
   String _riskLevel = "MONITORING";
   bool _offlineMode = true;
+  List<Map<String, dynamic>> _villages = [];
+  int _riskCellCount = 0;
 
   @override
   void initState() {
@@ -120,6 +122,23 @@ class _CitizenDashboardState extends State<CitizenDashboard> {
       });
       if (_riskLevel == 'CRITICAL_RISK') {
         _showEvacuationAlert();
+      }
+
+      // Fetch /api/v1/risk-map and /api/v1/villages for village risk summary
+      final riskReq = await client.getUrl(Uri.parse('$_apiBaseUrl/api/v1/risk-map/Nilgiris'));
+      final riskResp = await riskReq.close();
+      if (riskResp.statusCode == 200) {
+        final riskJson = jsonDecode(await riskResp.transform(utf8.decoder).join()) as Map<String, dynamic>;
+        final features = (riskJson['features'] as List?) ?? [];
+        if (mounted) setState(() => _riskCellCount = features.length);
+      }
+
+      final vilReq = await client.getUrl(Uri.parse('$_apiBaseUrl/api/v1/villages/Nilgiris'));
+      final vilResp = await vilReq.close();
+      if (vilResp.statusCode == 200) {
+        final vilJson = jsonDecode(await vilResp.transform(utf8.decoder).join()) as Map<String, dynamic>;
+        final vList = ((vilJson['villages'] as List?) ?? []).cast<Map<String, dynamic>>();
+        if (mounted) setState(() => _villages = vList);
       }
     } catch (_) {
       if (!mounted) return;
@@ -304,6 +323,46 @@ class _CitizenDashboardState extends State<CitizenDashboard> {
                       )
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.amberAccent.withOpacity(0.5)),
+                    ),
+                    child: const Text(
+                      "DEMO / SAMPLE DATA — Research prototype, not an official warning system.",
+                      style: TextStyle(color: Colors.amberAccent, fontSize: 11, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (_villages.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        "Village Risk ($_riskCellCount grid cells):",
+                        style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    ..._villages.take(3).map(
+                      (v) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(v['name']?.toString() ?? 'Unknown', style: const TextStyle(fontSize: 12)),
+                            Text(
+                              v['risk_level']?.toString() ?? 'N/A',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.orangeAccent),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -23,6 +23,7 @@ Usage:
 """
 from __future__ import annotations
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -266,9 +267,23 @@ def evaluate_spatial_models(df: pd.DataFrame) -> tuple[dict, xgb.XGBClassifier, 
         })
 
     models_summary = {name: score_predictions(y, probs) for name, probs in oof.items()}
-    xgb_oof = oof["xgb_12f"]
-    cm = confusion_matrix(y, (xgb_oof >= 0.5).astype(int))
-    prob_true, prob_pred = calibration_curve(y, xgb_oof, n_bins=5, strategy="uniform")
+    oof_xgb = oof["xgb_12f"]
+    cm = confusion_matrix(y, (oof_xgb >= 0.5).astype(int))
+    prob_true, prob_pred = calibration_curve(y, oof_xgb, n_bins=5, strategy="uniform")
+
+    # Fit Platt calibrator on out-of-fold XGBoost logits (saved as pure JSON)
+    eps = 1e-6
+    clipped = np.clip(oof_xgb, eps, 1.0 - eps)
+    logits = np.log(clipped / (1.0 - clipped)).reshape(-1, 1)
+    platt = LogisticRegression(random_state=SEED)
+    platt.fit(logits, y)
+    calibrator_params = {
+        "method": "platt_logit",
+        "coef": float(platt.coef_[0, 0]),
+        "intercept": float(platt.intercept_[0]),
+        "oof_brier_before": float(brier_score_loss(y, oof_xgb)),
+        "oof_brier_after": float(brier_score_loss(y, platt.predict_proba(logits)[:, 1])),
+    }
 
     final_model = xgb.XGBClassifier(
         n_estimators=250,
@@ -295,6 +310,7 @@ def evaluate_spatial_models(df: pd.DataFrame) -> tuple[dict, xgb.XGBClassifier, 
         "cm": cm,
         "calib_true": prob_true,
         "calib_pred": prob_pred,
+        "calibrator": calibrator_params,
     }, final_model, shap_df
 
 
@@ -593,6 +609,9 @@ def main():
     spatial_res, final_model, shap_df = evaluate_spatial_models(df)
     final_model.save_model(str(ML_DIR / "flood_susceptibility.json"))
     final_model.save_model(str(BACKEND_DIR / "models" / "flood_susceptibility.json"))
+
+    for calib_out in (ML_DIR / "xgb_calibrator.json", BACKEND_DIR / "models" / "xgb_calibrator.json"):
+        calib_out.write_text(json.dumps(spatial_res["calibrator"], indent=2) + "\n", encoding="utf-8")
 
     abl = evaluate_temporal_station_ablation()
     lat = benchmark_latency(final_model)

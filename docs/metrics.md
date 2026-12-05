@@ -85,6 +85,13 @@
 | XGBoost single cell (12 features) | 3.07 ms |
 | XGBoost 500-cell district batch | 3.81 ms |
 
+### End-to-End `/api/v1/predict` Cold vs Warm Benchmark (`Wayanad`, 1,656 cells)
+
+Measured by `backend/benchmark_predict.py`:
+- **Cold `/predict` (disk grid cache + live Open-Meteo + SoilGrids + TreeSHAP):** `14,238.4 ms`
+- **Warm `/predict` (`BoundedTTLCache` hit):** `0.146 ms`
+- **Python peak traced allocation (`tracemalloc`):** `15.70 MB` (well within Render 512 MB free-tier limit)
+
 ## 4. Limitations
 
 1. **Label Provenance**: No verified GSI Bhukosh, NDMA, or Copernicus EMS ground-truth event file is bundled (`ml_models/data/gsi_bhukosh_nilgiris_events.csv` is absent), so all training and evaluation labels above are **synthetic/rule-derived proxies**. Metrics reflect how well models recover the proxy structure, not real-world disaster accuracy.

@@ -108,7 +108,12 @@ export default function PrecisionLegend({ activeFilter = "rain", blinkingActive 
         <div className="legend-content">
           {/* ── 1. Flood Risk Scale ── */}
           <div className="legend-section">
-            <div className="section-label">AI Flood & Landslide Probability (150m Grid)</div>
+            <div className="section-label">
+              Calibrated Flood Probability (Platt-scaled, Prototype — 150m Grid)
+            </div>
+            <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.65)", marginBottom: "6px" }}>
+              Cell confidence tags (HIGH / MEDIUM / LOW) reflect distance from 50% threshold and live source completeness.
+            </div>
             <div className="risk-scale-list">
               {RISK_LEVELS.map((item) => (
                 <div key={item.level} className={`risk-row ${item.blinking && blinkingActive ? "row-blinking" : ""}`}>
