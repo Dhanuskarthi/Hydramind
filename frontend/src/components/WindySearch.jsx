@@ -58,7 +58,7 @@ export default function WindySearch({ onSelectLocation, onSearchSubmit, onQuickC
 
       {/* Quick chips */}
       <div className="w-quick-chips">
-        {["Tokyo", "Mumbai", "London", "Houston", "Manila", "Sydney"].map((city) => (
+        {["Nilgiris", "Wayanad", "Chennai"].map((city) => (
           <button key={city} className="w-chip" onClick={() => { if (onQuickCity) onQuickCity(city); }}>
             {city}
           </button>

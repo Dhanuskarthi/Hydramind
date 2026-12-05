@@ -330,8 +330,8 @@ body, html, #root {
 
 /* ═══ FLOATING INFO PANEL (click on map) ═══ */
 .w-info-panel {
-  position: absolute; top: 72px; left: 20px;
-  z-index: 1200; min-width: 180px;
+  position: absolute; top: 88px; right: 112px; left: auto;
+  z-index: 1200; min-width: 170px;
   background: rgba(10,14,26,0.92);
   border: 1px solid rgba(56, 189, 248, 0.3);
   border-radius: 14px; padding: 10px 14px;
@@ -713,10 +713,10 @@ body, html, #root {
 /* --- LIVE EVACUATION & RISK COMMAND PANEL --- */
 .w-live-evac-panel {
   position: absolute;
-  bottom: 24px;
-  left: 20px;
-  width: 340px;
-  max-height: 480px;
+  bottom: 20px;
+  left: 16px;
+  width: 320px;
+  max-height: 350px;
   background: rgba(10, 14, 26, 0.85);
   backdrop-filter: blur(16px);
   border: 1px solid rgba(56, 189, 248, 0.25);
@@ -1232,8 +1232,9 @@ body, html, #root {
    ══════════════════════════════════════════════════════════════════════════════ */
 .precision-legend-box {
   position: absolute;
-  bottom: 24px;
-  left: 14px;
+  bottom: 92px;
+  right: 16px;
+  left: auto;
   z-index: 1100;
   background: rgba(10, 15, 29, 0.94);
   backdrop-filter: blur(20px);
@@ -1241,7 +1242,7 @@ body, html, #root {
   border: 1px solid rgba(56, 189, 248, 0.2);
   border-radius: 12px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
-  width: 320px;
+  width: 300px;
   overflow: hidden;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }

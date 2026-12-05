@@ -85,7 +85,7 @@ const LAYER_UNITS = {
 };
 
 export default function PrecisionLegend({ activeFilter = "rain", blinkingActive = true }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
 
   return (
     <div className={`precision-legend-box ${collapsed ? "collapsed" : ""}`}>
