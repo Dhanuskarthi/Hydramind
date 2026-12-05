@@ -89,6 +89,7 @@ export default function LiveEvacuationPanel({ center = [11.4064, 76.6932], onSel
 
   const [liveMetrics, setLiveMetrics] = useState({ rain: 0, wind: 0, temp: 26, loading: true });
   const [showHotspots, setShowHotspots] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
 
   // Fetch live Open-Meteo weather for current center
   useEffect(() => {
@@ -184,12 +185,46 @@ export default function LiveEvacuationPanel({ center = [11.4064, 76.6932], onSel
     }
   }, [liveMetrics, activeRegion.cityName]);
 
+  if (collapsed) {
+    return (
+      <button
+        type="button"
+        className="w-live-evac-panel"
+        onClick={() => setCollapsed(false)}
+        style={{
+          width: "auto",
+          padding: "10px 14px",
+          cursor: "pointer",
+          display: "flex",
+          alignItems: "center",
+          gap: "8px",
+          fontSize: "12px",
+          fontWeight: 600,
+        }}
+      >
+        <span>🛡️ Shelters & Telemetry</span>
+        <span style={{ color: "#38bdf8" }}>{activeRegion.cityName}</span>
+        <span style={{ opacity: 0.7 }}>▲</span>
+      </button>
+    );
+  }
+
   return (
     <div className="w-live-evac-panel">
       <div className="w-evac-header">
-        <div className="w-evac-title-group">
-          <span className="w-live-badge-pulse">● REAL-TIME TELEMETRY CONTROL</span>
-          <h4>📍 {activeRegion.cityName}</h4>
+        <div className="w-evac-title-group" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <span className="w-live-badge-pulse">● REAL-TIME TELEMETRY CONTROL</span>
+            <h4>📍 {activeRegion.cityName}</h4>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCollapsed(true)}
+            style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "14px" }}
+            title="Minimize panel"
+          >
+            ▼
+          </button>
         </div>
 
         <button className="w-hotspot-toggle-btn" onClick={() => setShowHotspots((s) => !s)}>

@@ -209,23 +209,6 @@ export default function MapView({
           </button>
         </nav>
 
-        {/* Hotspots Quick Jumper */}
-        <div className="hotspots-quick-bar">
-          <span className="hotspots-label">📍 Hotspots:</span>
-          {NILGIRIS_HOTSPOTS.map((h) => (
-            <button
-              key={h.name}
-              className={`hotspot-chip ${district.toLowerCase().includes(h.loc.toLowerCase()) ? "active" : ""}`}
-              onClick={() => {
-                if (onQuickCity) onQuickCity(h.loc);
-                if (onLocationSelect) onLocationSelect({ lat: h.coords[0], lon: h.coords[1], zoom: h.zoom, name: h.name });
-              }}
-            >
-              {h.name}
-            </button>
-          ))}
-        </div>
-
         {/* Mode Toggle (Live vs Simulation) */}
         <div className="header-mode-toggle">
           <button
@@ -348,19 +331,6 @@ export default function MapView({
         <button className={`w-ctrl-btn ${showAiInfo ? "active" : ""}`} onClick={() => setShowAiInfo((s) => !s)} title="AI Pipeline Architecture (ℹ)">ℹ</button>
         <div className="w-ctrl-divider" />
         <button className="w-ctrl-btn" onClick={handleToggleFullscreen} title="Toggle Fullscreen Mode (⛶)">⛶</button>
-      </div>
-
-      {/* ── Forecast Numerical Model Selector ── */}
-      <div className="w-model-bar">
-        <button className={`w-model-btn ${activeModel === "ecmwf" ? "active" : ""}`} onClick={() => setActiveModel("ecmwf")}>
-          ECMWF <span style={{ fontSize: 9, opacity: 0.6 }}>9km</span>
-        </button>
-        <button className={`w-model-btn ${activeModel === "gfs" ? "active" : ""}`} onClick={() => setActiveModel("gfs")}>
-          GFS <span style={{ fontSize: 9, opacity: 0.6 }}>22km</span>
-        </button>
-        <button className={`w-model-btn ${activeModel === "icon" ? "active" : ""}`} onClick={() => setActiveModel("icon")}>
-          ICON <span style={{ fontSize: 9, opacity: 0.6 }}>13km</span>
-        </button>
       </div>
 
       {/* ── Honest Model & Source Freshness Footer ── */}
