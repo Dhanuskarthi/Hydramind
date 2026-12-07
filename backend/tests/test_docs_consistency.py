@@ -1,9 +1,11 @@
 """
-Documentation consistency tests (Phase 2).
+Documentation consistency tests (Phase 2 & Phase 4).
 
-Fails if stale 0.35 / 0.65 (or 35% / 65%) ensemble weights appear next to
-LSTM / XGBoost in README.md or docs/*.md unless explicitly labelled "design prior"
-(or inside the validation sweep table in docs/metrics.md).
+1. Fails if stale 0.35 / 0.65 (or 35% / 65%) ensemble weights appear next to
+   LSTM / XGBoost in README.md or docs/*.md unless explicitly labelled "design prior"
+   (or inside the validation sweep table in docs/metrics.md).
+2. Programmatically checks that key numbers in docs/metrics.md match README.md,
+   docs/mini_project_report.md, and docs/presentation_and_demo.md.
 """
 from __future__ import annotations
 
@@ -21,7 +23,6 @@ def test_no_stale_ensemble_weights_in_docs():
 
     for doc in doc_files:
         for lineno, line in enumerate(doc.read_text(encoding="utf-8").splitlines(), start=1):
-            # Allow the validation sweep table row in docs/metrics.md
             if doc.name == "metrics.md" and line.strip().startswith("| 0.35 | 0.65 |"):
                 continue
             if "design prior" in line.lower():
@@ -30,3 +31,38 @@ def test_no_stale_ensemble_weights_in_docs():
                 violations.append(f"{doc.relative_to(REPO_ROOT)}:{lineno}: {line.strip()}")
 
     assert not violations, "Stale 0.35/0.65 ensemble weights found in docs:\n" + "\n".join(violations)
+
+
+def test_metrics_md_numbers_match_submission_docs():
+    metrics_text = (REPO_ROOT / "docs" / "metrics.md").read_text(encoding="utf-8")
+    readme_text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    report_text = (REPO_ROOT / "docs" / "mini_project_report.md").read_text(encoding="utf-8")
+    slides_text = (REPO_ROOT / "docs" / "presentation_and_demo.md").read_text(encoding="utf-8")
+
+    # Extract key measured values from docs/metrics.md
+    xgb_spatial = re.search(
+        r"\| XGBoost \(12 features\) \| [^|]+ \| [^|]+ \| (\d+\.\d+) \[[^\]]+\] \| (\d+\.\d+)",
+        metrics_text,
+    )
+    assert xgb_spatial is not None, "Could not parse XGBoost spatial row in docs/metrics.md"
+    xgb_f1, xgb_auc = xgb_spatial.group(1), xgb_spatial.group(2)
+
+    temporal_section = metrics_text.split("## 2. Temporal")[1]
+    logreg_test = re.search(
+        r"\| Logistic Regression \(rain \+ soil\) \| [^|]+ \| [^|]+ \| (\d+\.\d+)",
+        temporal_section,
+    )
+    assert logreg_test is not None, "Could not parse LogReg test row in docs/metrics.md"
+    logreg_f1 = logreg_test.group(1)
+
+    lstm_test = re.search(r"\| LSTM Only \(7-day sequence\) \| [^|]+ \| [^|]+ \| (\d+\.\d+)", temporal_section)
+    assert lstm_test is not None, "Could not parse LSTM test row in docs/metrics.md"
+    lstm_f1 = lstm_test.group(1)
+
+    for doc_name, text in [
+        ("README.md", readme_text),
+        ("docs/mini_project_report.md", report_text),
+        ("docs/presentation_and_demo.md", slides_text),
+    ]:
+        for val in (xgb_f1, xgb_auc, logreg_f1, lstm_f1):
+            assert val in text, f"Expected metric {val} from docs/metrics.md to appear in {doc_name}"

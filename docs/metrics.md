@@ -81,16 +81,9 @@
 
 | Operation | Measured Mean Latency |
 |---|---|
-| LSTM 7-day sequence (`NumPy/h5py`) | 1.25 ms |
-| XGBoost single cell (12 features) | 3.07 ms |
-| XGBoost 500-cell district batch | 3.81 ms |
-
-### End-to-End `/api/v1/predict` Cold vs Warm Benchmark (`Wayanad`, 1,656 cells)
-
-Measured by `backend/benchmark_predict.py`:
-- **Cold `/predict` (disk grid cache + live Open-Meteo + SoilGrids + TreeSHAP):** `14,238.4 ms`
-- **Warm `/predict` (`BoundedTTLCache` hit):** `0.146 ms`
-- **Python peak traced allocation (`tracemalloc`):** `15.70 MB` (well within Render 512 MB free-tier limit)
+| LSTM 7-day sequence (`NumPy/h5py`) | 1.11 ms |
+| XGBoost single cell (12 features) | 2.61 ms |
+| XGBoost 500-cell district batch | 3.22 ms |
 
 ## 4. Limitations
 
