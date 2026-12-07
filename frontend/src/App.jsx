@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import MapView from "./components/MapView.jsx";
 import { fetchRiskMap, fetchAlerts, fetchVillages, wakeBackend } from "./services/api.js";
 import {
@@ -17,6 +17,7 @@ const DISTRICT_COORDS = {
   coonoor: { lat: 11.3530, lon: 76.7959, zoom: 12 },
   kotagiri: { lat: 11.4229, lon: 76.8641, zoom: 12 },
   kallar: { lat: 11.3667, lon: 76.8833, zoom: 13 },
+  wayanad: { lat: 11.6854, lon: 76.1320, zoom: 11 },
   chennai: { lat: 13.0827, lon: 80.2707, zoom: 11 },
   mumbai: { lat: 19.0760, lon: 72.8777, zoom: 11 },
   kerala: { lat: 10.8505, lon: 76.2711, zoom: 9 },
@@ -41,8 +42,10 @@ export default function App() {
   const [wakeElapsedSec, setWakeElapsedSec] = useState(0);
   const [error, setError] = useState(null);
   const [activeHistoricalEvent, setActiveHistoricalEvent] = useState(null);
+  const requestSeqRef = useRef(0);
 
   async function loadAll(d) {
+    const reqId = ++requestSeqRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -51,6 +54,7 @@ export default function App() {
         fetchAlerts(),
         fetchVillages(d),
       ]);
+      if (reqId !== requestSeqRef.current) return;
       if (risk && risk.risk_map && risk.risk_map.features && risk.risk_map.features.length > 0) {
         setRiskData(risk);
         setIsDemoData(false);
@@ -63,10 +67,13 @@ export default function App() {
         setVillages(villageData.villages);
       }
     } catch (err) {
+      if (reqId !== requestSeqRef.current) return;
       console.warn("Live API fetch notice (using baseline cache):", err.message);
       // Fallback baseline remains active and interactive
     } finally {
-      setLoading(false);
+      if (reqId === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }
 
@@ -141,7 +148,6 @@ export default function App() {
       setCustomCenter(null);
     }
     setActiveHistoricalEvent(null);
-    loadAll(city || "Nilgiris");
   };
 
   const handleSelectHistoricalEvent = (event) => {

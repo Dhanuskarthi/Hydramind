@@ -158,13 +158,16 @@ export default function RiskHeatmap({ data }) {
     return beacons;
   }, [data]);
 
+  const firstCoord = data.features[0]?.geometry?.coordinates?.[0]?.[0] || data.features[0]?.geometry?.coordinates || "";
+  const geoKey = `${data.features.length}_${JSON.stringify(firstCoord)}`;
+
   return (
     <>
       <GeoJSON
         data={data}
         style={style}
         onEachFeature={onEachFeature}
-        key={JSON.stringify(data).slice(0, 100)}
+        key={geoKey}
       />
       {dangerBeacons.map((b) => (
         <Marker
