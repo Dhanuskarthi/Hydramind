@@ -33,9 +33,10 @@ def load_ensemble_weights(weights_path: Path | None = None) -> tuple[float, floa
         return 0.0, 1.0, "fallback_default"
     try:
         payload = json.loads(target.read_text(encoding="utf-8"))
-        w_lstm = max(0.0, min(1.0, float(payload["w_lstm"])))
-        w_xgb = max(0.0, min(1.0, float(payload.get("w_xgb", round(1.0 - w_lstm, 4)))))
-        src = str(payload.get("weights_source", "validation_selected"))
+        prod = payload.get("production_weights", payload)
+        w_lstm = max(0.0, min(1.0, float(prod["w_lstm"])))
+        w_xgb = max(0.0, min(1.0, float(prod.get("w_xgb", round(1.0 - w_lstm, 4)))))
+        src = str(prod.get("weights_source", "validation_selected_synthetic"))
         return w_lstm, w_xgb, src
     except Exception as exc:  # noqa: BLE001
         _logger.warning(

@@ -211,7 +211,7 @@ curl -X POST "http://localhost:8000/api/v1/predict/custom" \
   "landslide_susceptibility": 0.742,
   "estimated_inundation_m": 1.48,
   "time_to_surge_hours": 2.2,
-  "weights_source": "validation_selected",
+  "weights_source": "validation_selected_synthetic",
   "calibration_applied_to": "xgboost_only",
   "temporal_trend": {
     "lstm_probability": 0.765,
@@ -221,7 +221,7 @@ curl -X POST "http://localhost:8000/api/v1/predict/custom" \
     "lstm_temporal_risk": 0.765,
     "xgboost_spatial_risk": 0.837,
     "weights": { "lstm": 0.0, "xgboost": 1.0 },
-    "weights_source": "validation_selected"
+    "weights_source": "validation_selected_synthetic"
   },
   "recommended_action": "High flood alert. Preposition rescue teams and monitor bridges.",
   "timestamp": "2026-10-29T13:29:31.805735+00:00"

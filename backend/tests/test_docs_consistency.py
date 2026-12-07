@@ -73,3 +73,35 @@ def test_metrics_md_numbers_match_submission_docs():
     ]:
         for val in (xgb_f1, xgb_auc, logreg_f1, lstm_f1, real_xgb_auc, "15.34 mm"):
             assert val in text, f"Expected metric {val} from docs/metrics.md to appear in {doc_name}"
+
+
+def test_metrics_section_provenance_tags():
+    metrics_text = (REPO_ROOT / "docs" / "metrics.md").read_text(encoding="utf-8")
+    sec1 = metrics_text.split("## 1. Spatial")[1].split("## 2. Temporal")[0]
+    sec2 = metrics_text.split("## 2. Temporal")[1].split("## 3. Real")[0]
+    sec3 = metrics_text.split("## 3. Real")[1].split("## 4. Measured")[0]
+
+    assert "SYNTHETIC (rule-derived proxy)" in sec1
+    assert "REAL CITABLE EVENTS" not in sec1
+    assert "SYNTHETIC (rule-derived proxy)" in sec2
+    assert "REAL CITABLE EVENTS" not in sec2
+    assert "REAL (Open-Meteo + events_real.csv, n real positives =" in sec3
+
+
+def test_weights_file_provenance_and_docs_api_parity():
+    import json
+
+    from app.config import settings
+
+    weights_path = REPO_ROOT / "backend" / "models" / "ensemble_weights.json"
+    data = json.loads(weights_path.read_text(encoding="utf-8"))
+    prod = data["production_weights"]
+    cand = data["real_data_weights_candidate"]
+
+    assert "synthetic" in prod["selected_on"].lower()
+    assert "SYNTHETIC" in prod["label_provenance"]
+    assert prod["weights_source"] == settings.ENSEMBLE_WEIGHTS_SOURCE
+    assert cand["informational_only"] is True
+
+    readme_text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert settings.ENSEMBLE_WEIGHTS_SOURCE in readme_text

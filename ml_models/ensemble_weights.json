@@ -1,8 +1,18 @@
 {
-  "w_lstm": 0.0,
-  "w_xgb": 1.0,
-  "selected_on": "validation",
-  "weights_source": "validation_selected",
-  "label_provenance": "REAL CITABLE EVENTS (events_real.csv, 2019-2024) + Open-Meteo 2018-2025",
-  "generated_at": "2026-12-07T14:58:51.488799+00:00"
+  "production_weights": {
+    "w_lstm": 0.0,
+    "w_xgb": 1.0,
+    "selected_on": "synthetic_validation (Jul 26 - Aug 12, 2024)",
+    "weights_source": "validation_selected_synthetic",
+    "label_provenance": "SYNTHETIC (rule-derived proxy)"
+  },
+  "real_data_weights_candidate": {
+    "w_lstm": 1.0,
+    "w_xgb": 0.0,
+    "selected_on": "real_validation_2023",
+    "n_validation_positives": 4,
+    "informational_only": true,
+    "note": "Informational only \u2014 not used in production because selection is based on 4 validation positives."
+  },
+  "generated_at": "2026-12-07T17:42:54.873138+00:00"
 }

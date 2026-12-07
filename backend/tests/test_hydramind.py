@@ -402,7 +402,7 @@ def test_phase_1_ensemble_weights_loaded_and_predict_custom():
     w_lstm, w_xgb, src = load_ensemble_weights(settings.MODEL_DIR / "ensemble_weights.json")
     assert w_lstm == 0.0
     assert w_xgb == 1.0
-    assert src == "validation_selected"
+    assert src == "validation_selected_synthetic"
 
     res = _run_sync_coro(
         predict.predict_custom_scenario(
@@ -416,7 +416,7 @@ def test_phase_1_ensemble_weights_loaded_and_predict_custom():
             )
         )
     )
-    assert res["weights_source"] == "validation_selected"
+    assert res["weights_source"] == "validation_selected_synthetic"
     assert res["temporal_trend"]["informational_only"] is True
     assert 0.0 <= res["temporal_trend"]["lstm_probability"] <= 1.0
     assert res["calibration_applied_to"] == "xgboost_only"
