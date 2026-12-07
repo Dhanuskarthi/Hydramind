@@ -3,6 +3,6 @@
   "w_xgb": 1.0,
   "selected_on": "validation",
   "weights_source": "validation_selected",
-  "label_provenance": "SYNTHETIC FALLBACK (rule-derived proxy; no GSI/Copernicus file in ml_models/data/)",
-  "generated_at": "2026-12-07T12:11:30.084307+00:00"
+  "label_provenance": "REAL CITABLE EVENTS (events_real.csv, 2019-2024) + Open-Meteo 2018-2025",
+  "generated_at": "2026-12-07T14:58:51.488799+00:00"
 }

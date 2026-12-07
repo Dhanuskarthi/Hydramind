@@ -66,8 +66,8 @@
 22. **Why is `citizen_app/` not live yet?**
     It is currently an unmodified Flutter scaffold; we updated `citizen_app/README.md` to state this honestly rather than claiming a working mobile app.
 
-23. **How would you persist data in production?**
-    Enable PostgreSQL + PostGIS using `database/schema.sql` and store precomputed district grids, model predictions, and alert audit logs.
+23. **How would you persist data in production, and why do SQLite history/alerts reset on Render?**
+    On Render's free tier, the filesystem is ephemeral (`storage_mode: "ephemeral"` in `/health`), so prediction history and drafted alerts reset on every redeploy or restart—an intentional free-tier trade-off rather than a bug. For production persistence, we provide an optional PostgreSQL + PostGIS schema (`database/schema.sql`, `DATABASE_URL`) or a mounted Render Persistent Disk (`docs/DEPLOY_RENDER.md`).
 
 24. **What happens when a user inputs `-10 mm` rainfall in `/predict/custom`?**
     Pydantic `Field(..., ge=0.0, le=1000.0)` rejects it with HTTP `422 Unprocessable Entity`.

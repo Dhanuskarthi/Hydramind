@@ -60,7 +60,11 @@ for p in (str(BACKEND_DIR), str(ML_DIR)):
 
 from app.ai.features import FEATURE_COLUMNS  # noqa: E402
 from app.ai.lstm_forecaster import LSTMForecaster  # noqa: E402
-from fetch_open_data import detect_label_source  # noqa: E402
+from fetch_open_data import (  # noqa: E402
+    OPENMETEO_MONSOON_PATH,
+    REAL_EVENTS_PATH,
+    detect_label_source,
+)
 
 SEED = 42
 RNG = np.random.default_rng(SEED)
@@ -435,6 +439,129 @@ def evaluate_temporal_station_ablation() -> dict:
     }
 
 
+def evaluate_real_year_split_and_case_study() -> dict | None:
+    """
+    Real-data evaluation using Open-Meteo 2018-2025 (Jun-Dec) + events_real.csv.
+    Temporal split by year:
+      - Train: 2018-2022
+      - Val:   2023 (ensemble weight chosen here ONLY)
+      - Test:  2024-2025
+    Also computes case-study validation comparing documented event dates vs non-event days.
+    """
+    if not OPENMETEO_MONSOON_PATH.exists() or not REAL_EVENTS_PATH.exists():
+        return None
+
+    om = pd.read_csv(OPENMETEO_MONSOON_PATH)
+    ev = pd.read_csv(REAL_EVENTS_PATH)
+    om["Date_str"] = om["Date"].astype(str)
+    om["Year"] = pd.to_datetime(om["Date_str"]).dt.year
+
+    # Map documented events onto station-days (Wayanad_Border mapped to nearest Ooty station)
+    ev["Mapped_Loc"] = ev["location"].replace({"Wayanad_Border": "Ooty"})
+    ev_keys = set(zip(ev["date"].astype(str), ev["Mapped_Loc"].astype(str)))
+    om["Real_Event"] = [
+        1 if (d, loc) in ev_keys else 0
+        for d, loc in zip(om["Date_str"], om["Location"].astype(str))
+    ]
+
+    lstm_features = ["Rainfall_mm_24hr", "Cumulative_3day_mm", "Cumulative_7day_mm", "Soil_Moisture_pct"]
+    window = 7
+    lstm = LSTMForecaster()
+
+    rows = []
+    for _, g in om.groupby(["Station_ID", "Year"]):
+        g = g.sort_values("Date_str").reset_index(drop=True)
+        for i in range(window, len(g)):
+            r = g.iloc[i].to_dict()
+            r["seq"] = g.iloc[i - window : i][lstm_features].values
+            rows.append(r)
+
+    seq_df = pd.DataFrame(rows)
+    tr_df = seq_df[seq_df["Year"] <= 2022].reset_index(drop=True)
+    val_df = seq_df[seq_df["Year"] == 2023].reset_index(drop=True)
+    te_df = seq_df[seq_df["Year"] >= 2024].reset_index(drop=True)
+
+    feat_cols = ["Elevation_m", "Rainfall_mm_24hr", "Soil_Moisture_pct"]
+    rs_cols = ["Rainfall_mm_24hr", "Soil_Moisture_pct"]
+    y_tr = tr_df["Real_Event"].values
+    y_val = val_df["Real_Event"].values
+    y_te = te_df["Real_Event"].values
+
+    lr = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, class_weight="balanced", random_state=SEED))
+    lr.fit(tr_df[rs_cols], y_tr)
+
+    rf = RandomForestClassifier(n_estimators=200, max_depth=5, class_weight="balanced", random_state=SEED)
+    rf.fit(tr_df[feat_cols], y_tr)
+
+    scale_pos = (y_tr == 0).sum() / max((y_tr == 1).sum(), 1)
+    xgb_real = xgb.XGBClassifier(
+        n_estimators=150,
+        max_depth=4,
+        learning_rate=0.05,
+        subsample=0.85,
+        scale_pos_weight=scale_pos,
+        eval_metric="logloss",
+        random_state=SEED,
+    )
+    xgb_real.fit(tr_df[feat_cols], y_tr)
+
+    # Validation sweep (2023)
+    p_lstm_val = np.array([lstm.predict(s) for s in val_df["seq"]])
+    p_xgb_val = xgb_real.predict_proba(val_df[feat_cols])[:, 1]
+    best_w, best_auc = 0.0, -1.0
+    for w_lstm in [0.0, 0.15, 0.25, 0.35, 0.50, 0.65, 1.0]:
+        blended = w_lstm * p_lstm_val + (1.0 - w_lstm) * p_xgb_val
+        auc_v = roc_auc_score(y_val, blended) if len(np.unique(y_val)) > 1 else 0.0
+        if auc_v > best_auc:
+            best_auc = auc_v
+            best_w = w_lstm
+
+    # Test predictions (2024-2025)
+    p_thresh_te = (te_df["Rainfall_mm_24hr"].values >= 64.5).astype(float)
+    p_lr_te = lr.predict_proba(te_df[rs_cols])[:, 1]
+    p_rf_te = rf.predict_proba(te_df[feat_cols])[:, 1]
+    p_xgb_te = xgb_real.predict_proba(te_df[feat_cols])[:, 1]
+    p_lstm_te = np.array([lstm.predict(s) for s in te_df["seq"]])
+    p_ens_te = best_w * p_lstm_te + (1.0 - best_w) * p_xgb_te
+
+    # Case-study validation across all Val+Test (2023-2025) out-of-sample rows
+    oos_df = pd.concat([val_df, te_df], ignore_index=True)
+    oos_xgb = xgb_real.predict_proba(oos_df[feat_cols])[:, 1]
+    oos_lstm = np.array([lstm.predict(s) for s in oos_df["seq"]])
+    ev_mask = oos_df["Real_Event"].values == 1
+
+    return {
+        "n_total": len(seq_df),
+        "n_pos_total": int(seq_df["Real_Event"].sum()),
+        "n_train": len(tr_df),
+        "n_train_pos": int(y_tr.sum()),
+        "n_val": len(val_df),
+        "n_val_pos": int(y_val.sum()),
+        "n_test": len(te_df),
+        "n_test_pos": int(y_te.sum()),
+        "best_w_lstm": best_w,
+        "best_w_xgb": round(1.0 - best_w, 2),
+        "test_results": {
+            "imd_threshold": score_predictions(y_te, p_thresh_te),
+            "logreg_rain_soil": score_predictions(y_te, p_lr_te),
+            "rf_station_attrs": score_predictions(y_te, p_rf_te),
+            "lstm_only": score_predictions(y_te, p_lstm_te),
+            "xgb_station_attrs": score_predictions(y_te, p_xgb_te),
+            "ensemble_val_selected": score_predictions(y_te, p_ens_te),
+        },
+        "case_study": {
+            "n_oos": len(oos_df),
+            "n_oos_events": int(ev_mask.sum()),
+            "xgb_event_mean": float(np.mean(oos_xgb[ev_mask])) if ev_mask.any() else float("nan"),
+            "xgb_nonevent_mean": float(np.mean(oos_xgb[~ev_mask])),
+            "lstm_event_mean": float(np.mean(oos_lstm[ev_mask])) if ev_mask.any() else float("nan"),
+            "lstm_nonevent_mean": float(np.mean(oos_lstm[~ev_mask])),
+            "rain_event_mean": float(np.mean(oos_df.loc[ev_mask, "Rainfall_mm_24hr"])) if ev_mask.any() else float("nan"),
+            "rain_nonevent_mean": float(np.mean(oos_df.loc[~ev_mask, "Rainfall_mm_24hr"])),
+        },
+    }
+
+
 def benchmark_latency(xgb_model: xgb.XGBClassifier) -> dict:
     lstm = LSTMForecaster()
     sample_seq = [18.0, 22.0, 35.0, 40.0, 55.0, 80.0, 120.0]
@@ -475,6 +602,7 @@ def write_metrics_md(
     abl: dict,
     lat: dict,
     df_len: int,
+    real_res: dict | None = None,
 ):
     cm = spatial_res["cm"]
     lines = [
@@ -579,7 +707,53 @@ def write_metrics_md(
 
     lines += [
         "",
-        "## 3. Measured CPU Inference Latency",
+        "## 3. Real vs Synthetic Evaluation (`Open-Meteo 2018–2025` + `events_real.csv`)",
+        "",
+    ]
+    if real_res is not None:
+        cs = real_res["case_study"]
+        lines += [
+            f"- **Real Dataset**: `{real_res['n_total']}` monsoon station-day sequences (Jun–Dec 2018–2025), `{real_res['n_pos_total']}` documented event positives (`ml_models/data/events_real.csv`).",
+            f"- **Year-Based Temporal Split**: Train 2018–2022 (`n={real_res['n_train']}`, `{real_res['n_train_pos']}` pos) → Val 2023 (`n={real_res['n_val']}`, `{real_res['n_val_pos']}` pos) → Test 2024–2025 (`n={real_res['n_test']}`, `{real_res['n_test_pos']}` pos).",
+            f"- **Val-Selected Real Weights**: `w_lstm = {real_res['best_w_lstm']:.2f}`, `w_xgb = {real_res['best_w_xgb']:.2f}`.",
+            "",
+            "> **Small-Sample Notice:** Only "
+            f"`{real_res['n_test_pos']}` documented real positive event exists in the 2024–2025 test split, "
+            "so headline F1/ROC-AUC on 2024–2025 is underpowered; we therefore emphasize the **Out-of-Sample Case-Study Validation (2023–2025)** below.",
+            "",
+            "| Model Variant (Real 2024–2025 Test) | Precision | Recall | F1 | ROC-AUC | PR-AUC |",
+            "|---|---|---|---|---|---|",
+        ]
+        for label, key in [
+            ("IMD Rain Threshold (`>= 64.5 mm/24h`)", "imd_threshold"),
+            ("Logistic Regression (rain + soil)", "logreg_rain_soil"),
+            ("Random Forest (rain + soil + elev)", "rf_station_attrs"),
+            ("LSTM Only (7-day sequence)", "lstm_only"),
+            ("XGBoost (rain + soil + elev)", "xgb_station_attrs"),
+            (f"Ensemble (`{real_res['best_w_lstm']:.2f} LSTM + {real_res['best_w_xgb']:.2f} XGB`)", "ensemble_val_selected"),
+        ]:
+            m = real_res["test_results"][key]
+            lines.append(
+                f"| {label} | {m['precision']:.3f} | {m['recall']:.3f} | {m['f1']:.3f} | {m['roc_auc']:.3f} | {m['pr_auc']:.3f} |"
+            )
+        lines += [
+            "",
+            "### Case-Study Validation (Out-of-Sample 2023–2025: Documented Event Days vs Non-Event Days)",
+            "",
+            f"Across `n = {cs['n_oos']}` out-of-sample monsoon days (`{cs['n_oos_events']}` documented event station-days):",
+            "",
+            "| Signal | Documented Event Days (Mean) | Non-Event Monsoon Days (Mean) |",
+            "|---|---|---|",
+            f"| Observed Open-Meteo 24h Rain | `{cs['rain_event_mean']:.2f} mm` | `{cs['rain_nonevent_mean']:.2f} mm` |",
+            f"| XGBoost Predicted Probability | `{cs['xgb_event_mean']:.3f}` | `{cs['xgb_nonevent_mean']:.3f}` |",
+            f"| LSTM Temporal Trend Score | `{cs['lstm_event_mean']:.3f}` | `{cs['lstm_nonevent_mean']:.3f}` |",
+        ]
+    else:
+        lines.append("Real Open-Meteo 2018–2025 or `events_real.csv` not found; run `ml_models/fetch_open_data.py` first.")
+
+    lines += [
+        "",
+        "## 4. Measured CPU Inference Latency",
         "",
         "| Operation | Measured Mean Latency |",
         "|---|---|",
@@ -587,7 +761,7 @@ def write_metrics_md(
         f"| XGBoost single cell (12 features) | {lat['xgb_1cell_ms']:.2f} ms |",
         f"| XGBoost 500-cell district batch | {lat['xgb_500cells_ms']:.2f} ms |",
         "",
-        "## 4. Limitations",
+        "## 5. Limitations",
         "",
         "1. **Label Provenance**: No verified GSI Bhukosh, NDMA, or Copernicus EMS ground-truth event file is bundled (`ml_models/data/gsi_bhukosh_nilgiris_events.csv` is absent), so all training and evaluation labels above are **synthetic/rule-derived proxies**. Metrics reflect how well models recover the proxy structure, not real-world disaster accuracy.",
         "2. **Spatial & Temporal Extent**: Station time-series cover only 4 Nilgiris stations (`RS01`–`RS04`) over a single 92-day monsoon window (June–August 2024; 11 positives in the held-out test window, causing wide bootstrap confidence intervals).",
@@ -615,6 +789,7 @@ def main():
         calib_out.write_text(json.dumps(spatial_res["calibrator"], indent=2) + "\n", encoding="utf-8")
 
     abl = evaluate_temporal_station_ablation()
+    real_res = evaluate_real_year_split_and_case_study()
     ensemble_weights_payload = {
         "w_lstm": float(abl["best_w_lstm"]),
         "w_xgb": float(abl["best_w_xgb"]),
@@ -627,7 +802,7 @@ def main():
         w_out.write_text(json.dumps(ensemble_weights_payload, indent=2) + "\n", encoding="utf-8")
 
     lat = benchmark_latency(final_model)
-    write_metrics_md(provenance, spatial_res, shap_df, abl, lat, len(df))
+    write_metrics_md(provenance, spatial_res, shap_df, abl, lat, len(df), real_res=real_res)
 
     print("\n=== SUMMARY ===")
     for k, m in spatial_res["models"].items():
