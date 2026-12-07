@@ -166,6 +166,7 @@ All **23 backend tests** (`backend/tests/test_hydramind.py` and `test_lstm_parit
 - **Label Provenance (`ml_models/DATA_SOURCES.md`):** Training and evaluation labels are synthetic/rule-derived proxies (`SYNTHETIC FALLBACK`) because GSI Bhukosh and Copernicus EMS event files are not bundled; field accuracy is unverified against observed disasters.
 - **Spatial & Temporal Extent:** Station records cover 4 Nilgiris stations (`RS01`–`RS04`) over June–August 2024; 9 spatial terrain features are unavailable at station points and dropped from the station ablation.
 - **U-Net & Dispatch:** `unet.pt` is absent (`unet: fallback`); alert workflow persists to SQLite with approve/reject/audit log, while external SMS/WhatsApp dispatch remains behind `ENABLE_ALERT_DISPATCH=false`.
+- **Ephemeral Render Storage:** On Render's free tier without a mounted persistent disk, SQLite prediction history and drafted alerts reset on redeploy (see `docs/DEPLOY_RENDER.md`).
 - **No Operational Validation:** Not validated against official IMD/NDMA warnings; prototype only.
 
 ### Future Scope

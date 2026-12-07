@@ -80,7 +80,8 @@ def test_models_load_and_feature_schema():
 
 def test_health_and_model_status():
     h = _run_sync_coro(health())
-    assert h == {"status": "ok"}
+    assert h["status"] == "ok"
+    assert isinstance(h["frontend_bundle"], bool)
 
     ms = _run_sync_coro(predict.get_model_status())
     assert ms["xgboost"] == "loaded"

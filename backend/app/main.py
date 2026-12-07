@@ -58,6 +58,12 @@ async def lifespan(_app: FastAPI):
                 name.upper(),
                 settings.MODEL_DIR,
             )
+    if not _has_frontend_bundle():
+        logger.warning(
+            "[FRONTEND STARTUP] static/ bundle missing at %s; "
+            "serving API-only mode (use root Dockerfile for unified build).",
+            STATIC_DIR,
+        )
     await init_db_pool()
     refresh_task = None
     if settings.ENABLE_BACKGROUND_REFRESH:
@@ -114,9 +120,13 @@ app.include_router(evacuation.router)
 app.include_router(historical.router)
 
 
+def _has_frontend_bundle() -> bool:
+    return os.path.isdir(STATIC_DIR) and os.path.exists(os.path.join(STATIC_DIR, "index.html"))
+
+
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    return {"status": "ok", "frontend_bundle": _has_frontend_bundle()}
 
 
 # ---- Static Frontend Serving (Single-origin / Render deployment) ----

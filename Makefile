@@ -9,8 +9,7 @@ test:
 	cd backend && pytest -v
 
 build:
-	cd frontend && npm run build
-	rm -rf backend/static/* && cp -r frontend/dist/* backend/static/
+	docker build -t hydramind .
 
 precompute:
 	cd backend && python precompute_grids.py --district "Nilgiris"
