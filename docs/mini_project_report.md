@@ -125,7 +125,10 @@ All figures are reproduced by `ml_models/evaluate_and_train.py` and recorded in 
   - `LSTM Only`: `F1 = 0.286 [0.000, 0.516]`, `ROC-AUC = 0.663 [0.469, 0.831]`
   - `XGBoost (rain+soil+elev)`: `F1 = 0.842 [0.615, 1.000]`, `ROC-AUC = 0.945 [0.872, 1.000]`
   - **Val-Selected Ensemble (`0.00 LSTM + 1.00 XGB`)**: `F1 = 0.842 [0.615, 1.000]`, `ROC-AUC = 0.945 [0.872, 1.000]`
-- **Measured CPU Latency**: LSTM `1.25 ms`, XGBoost (1 cell) `3.07 ms`, XGBoost (500 cells) `3.81 ms`.
+- **Real vs Synthetic Evaluation (`Open-Meteo 2018–2025` + `events_real.csv`, `n = 6,624` sequences, `9` real events)**:
+  - Year-split (`Train 2018–2022`, `Val 2023`, `Test 2024–2025` with `1` positive): `XGBoost ROC-AUC = 0.789`, `RF = 0.737`, `LSTM = 0.692`, `LogReg = 0.620`, `IMD Threshold = 0.500`.
+  - OOS Case-Study (`n = 2,484`, `5` events): Mean Open-Meteo 24h rain on documented event days was `15.34 mm` vs `5.97 mm` on non-event days.
+- **Measured CPU Latency**: LSTM `1.43 ms`, XGBoost (1 cell) `2.64 ms`, XGBoost (500 cells) `3.45 ms`.
 
 ---
 

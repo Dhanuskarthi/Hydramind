@@ -42,3 +42,14 @@
 | 8 | **LSTM NumPy/h5py vs Keras Max Parity Diff** | `4.17e-07` across 25 inputs (tolerance `1e-4`) | `backend/tests/test_lstm_parity.py` |
 | 9 | **Wayanad Second-District Grid & Latency** | `1,656` cells; Cold `14.24 s`, Warm `0.146 ms`, Python peak `15.70 MB` | `backend/benchmark_predict.py` |
 | 10 | **Render Free-Tier Memory & Feature Schema** | `512 MB` RAM limit, `12` shared `FEATURE_COLUMNS` | `backend/app/ai/features.py` |
+
+---
+
+## 5. Latest Live Verification Snapshot (`docs/LIVE_CHECK.md`)
+
+```text
+[2026-12-07 20:48:44 IST] Render /health -> HTTP 200 (830.3 ms) | {"status":"ok","frontend_bundle":false}
+[2026-12-07 20:48:44 IST] Render /api/v1/model-status -> HTTP 200 (106.7 ms) | {"xgboost":"loaded","xgboost_calibrated":true,"lstm":"loaded","unet":"fallback"}
+[2026-12-07 20:48:45 IST] Vercel / -> HTTP 200 (824.0 ms)
+[2026-12-07 20:48:45 IST] Vercel proxy /api/v1/model-status -> HTTP 200 (345.4 ms)
+```

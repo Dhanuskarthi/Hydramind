@@ -22,8 +22,8 @@
 - **Content**: Shared 12-feature `FEATURE_COLUMNS` (`features.py`), Platt-calibrated XGBoost (`w_xgb = 1.00`), Keras LSTM (`w_lstm = 0.00`, loaded via lightweight `h5py`+NumPy and surfaced as informational `temporal_trend`), optional U-Net (`fallback`). Weights loaded from `models/ensemble_weights.json`.
 - **Speaker Notes**: Explain why we load `.keras` weights with `h5py`+NumPy instead of full TensorFlow (~450 MB RAM) to fit Render's 512 MB free tier, and why validation-only weight selection set `w_lstm = 0.00` instead of overriding validation with a hardcoded prior.
 
-### Slide 6: Spatial Evaluation, Leakage-Free Ablation & TreeSHAP
-- **Content**: Label Provenance: `SYNTHETIC FALLBACK`. `GroupKFold` (4 Nilgiris zones, 1000x bootstrap CI): XGBoost `F1 = 0.590 [0.546, 0.632]`, `ROC-AUC = 0.846 [0.826, 0.867]`; LogReg (12f) `F1 = 0.611`, RF `F1 = 0.562`. Temporal Train/Val/Test (`n=76` test, real station `Elevation_m` only): LogReg `F1 = 0.900`, RF `0.842`, XGB `0.842`, LSTM `0.286`, Val-selected ensemble (`0.00/1.00`) `0.842`. Top SHAP: Rainfall, Elevation, River Distance.
+### Slide 6: Spatial Evaluation, Leakage-Free Ablation & Real-Data Case Study
+- **Content**: `GroupKFold` (`SYNTHETIC FALLBACK`, 1000x bootstrap CI): XGBoost `F1 = 0.590 [0.546, 0.632]`, `ROC-AUC = 0.846 [0.826, 0.867]`; LogReg (12f) `F1 = 0.611`, RF `F1 = 0.562`. Temporal Train/Val/Test (`n=76` test, real station `Elevation_m` only): LogReg `F1 = 0.900`, RF `0.842`, XGB `0.842`, LSTM `0.286`, Val-selected ensemble (`0.00/1.00`) `0.842`. Real-data (`Open-Meteo 2018–2025` + `9` citable events): `XGBoost ROC-AUC = 0.789`; OOS event rain `15.34 mm` vs `5.97 mm`.
 - **Speaker Notes**: Emphasize leakage-free evaluation (spatial `GroupKFold` + chronological Train/Val/Test with validation-only weight selection, real station elevation without invented terrain constants, and honest comparison against non-rule baselines).
 
 ### Slide 7: Data Honesty, Explainability & Engineering Guardrails

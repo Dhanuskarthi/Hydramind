@@ -34,3 +34,15 @@
 2. **Direct Cross-Origin CORS (`HTTP 400` for `Origin: https://hydramind-enkn.vercel.app`):**
    - **Impact:** None while using Vercel's same-origin `/api/*` rewrite (`vercel.json`). However, if `VITE_API_URL` is ever pointed directly at `https://hydramind.onrender.com` (e.g. if Vercel proxy times out on >25s cold starts), browsers will block the request unless `ALLOWED_ORIGINS` on Render includes `https://hydramind-enkn.vercel.app`.
    - **Proposed fix (Phase 2):** Add `https://hydramind-enkn.vercel.app` to Render `ALLOWED_ORIGINS` (and/or default `ALLOWED_ORIGINS` in `backend/app/config.py`).
+
+---
+
+## 3. Final Pre-Submission Pass (`2026-12-07 20:48:44 – 20:48:45 IST`)
+
+```text
+[2026-12-07 20:48:44 IST] Render /health -> HTTP 200 (830.3 ms) | {"status":"ok","frontend_bundle":false}
+[2026-12-07 20:48:44 IST] Render /api/v1/model-status -> HTTP 200 (106.7 ms) | {"xgboost":"loaded","xgboost_calibrated":true,"lstm":"loaded","unet":"fallback","model_dir":"/opt/render/project/src/backend/models"}
+[2026-12-07 20:48:45 IST] Vercel / -> HTTP 200 (824.0 ms) | <!doctype html> <html lang="en"> ...
+[2026-12-07 20:48:45 IST] Vercel proxy /api/v1/model-status -> HTTP 200 (345.4 ms) | {"xgboost":"loaded","xgboost_calibrated":true,"lstm":"loaded","unet":"fallback","model_dir":"/opt/render/project/src/backend/models"}
+```
+*(Note: `storage_mode: "ephemeral"` in `/health` and default `ALLOWED_ORIGINS` will take effect on Render as soon as local commits `f66e3b9`+ are pushed.)*

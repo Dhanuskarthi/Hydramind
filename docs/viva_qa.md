@@ -1,4 +1,4 @@
-# HydraMind — 32 Viva Questions & Answers
+# HydraMind — 35 Viva Questions & Answers
 
 1. **Why combine XGBoost and LSTM instead of using a single model?**
    XGBoost handles static/spatial tabular features per grid cell (elevation, slope, river distance, soil clay/permeability), while the LSTM summarizes a 7-day temporal rainfall + soil-moisture sequence. Late fusion combines *where* is vulnerable with *when* rainfall is surging.
@@ -95,3 +95,12 @@
 
 32. **Why keep the LSTM if it adds nothing (`w_lstm = 0.00`) here?**
     The held-out test set is small (`n = 76` sequences, `11` positives), giving the LSTM a very wide confidence interval (`F1 = 0.286 [0.000, 0.516]`). We keep the lightweight `h5py`+NumPy LSTM as an informational `temporal_trend` indicator in the API and UI so multi-day rainfall accumulation remains visible, and will re-evaluate its ensemble weight once real multi-year event data are joined.
+
+33. **What real data did you use and how many real flood events?**
+    We pulled `6,848` real daily Open-Meteo Historical Archive station-days (`2018–2025`, `Jun–Dec`) across all 4 Nilgiris stations (`RS01`–`RS04`) and compiled `9` documented, citable Nilgiris/Western Ghats event station-days (`2019-08-08`, `2019-08-09`, `2023-11-09`, `2023-11-23`, `2024-07-30`) in `ml_models/data/events_real.csv` with source URLs in `ml_models/DATA_SOURCES.md`.
+
+34. **What does your case-study validation show?**
+    Across `n = 2,484` out-of-sample monsoon days (`2023–2025`, `5` documented event days), observed Open-Meteo 24h rainfall averaged `15.34 mm` on event days vs `5.97 mm` on non-event days, and XGBoost achieved `ROC-AUC = 0.789` on the `2024–2025` test split. However, with only `1` test positive (`~0.1%` base rate) and coarse reanalysis grid smoothing, raw predicted probabilities remain near `0.001–0.004`, so we present this honestly as a case-study validation rather than headline accuracy.
+
+35. **What would change with 10x more labelled events?**
+    With ~90+ verified GSI Bhukosh / Copernicus EMS events, thresholded F1 and PR-AUC would have tight confidence intervals, Platt calibration would calibrate directly to real event priors instead of synthetic proxies, and validation-only weight selection could meaningfully test whether multi-day LSTM sequences add predictive value over single-day rainfall.
