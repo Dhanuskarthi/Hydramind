@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.config import settings
+from app.config import get_storage_mode, settings
 from app.db import close_db_pool, init_db_pool
 from app.routers import alerts, evacuation, historical, predict, risk, villages
 
@@ -64,6 +64,12 @@ async def lifespan(_app: FastAPI):
             "serving API-only mode (use root Dockerfile for unified build).",
             STATIC_DIR,
         )
+    storage_mode = get_storage_mode()
+    logger.warning(
+        "[STORAGE STARTUP] storage_mode=%s (GRID_CACHE_DIR=%s)",
+        storage_mode,
+        settings.GRID_CACHE_DIR,
+    )
     await init_db_pool()
     refresh_task = None
     if settings.ENABLE_BACKGROUND_REFRESH:
@@ -126,7 +132,11 @@ def _has_frontend_bundle() -> bool:
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "frontend_bundle": _has_frontend_bundle()}
+    return {
+        "status": "ok",
+        "frontend_bundle": _has_frontend_bundle(),
+        "storage_mode": get_storage_mode(),
+    }
 
 
 # ---- Static Frontend Serving (Single-origin / Render deployment) ----

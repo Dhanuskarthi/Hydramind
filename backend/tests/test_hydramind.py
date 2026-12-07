@@ -82,6 +82,7 @@ def test_health_and_model_status():
     h = _run_sync_coro(health())
     assert h["status"] == "ok"
     assert isinstance(h["frontend_bundle"], bool)
+    assert h["storage_mode"] in ("ephemeral", "persistent")
 
     ms = _run_sync_coro(predict.get_model_status())
     assert ms["xgboost"] == "loaded"

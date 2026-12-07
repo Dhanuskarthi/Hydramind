@@ -42,3 +42,15 @@ On Render's free tier, the container filesystem is **ephemeral**: SQLite predict
 Two supported options:
 1. **Attach a Render Persistent Disk** (e.g. mounted at `/var/data`) and set `GRID_CACHE_DIR=/var/data/cache/grids` (SQLite is stored in `GRID_CACHE_DIR`'s parent `/var/data/cache/hydramind.sqlite`).
 2. **Accept ephemeral reset** for free-tier prototype demos and state this clearly in project limitations (as documented in `docs/mini_project_report.md`).
+
+---
+
+## 4. Optional Uptime Ping (Cold-Start Mitigation)
+
+To reduce 30–60 s Render free-tier sleep delays during viva/demo windows, configure an external monitor (**UptimeRobot** or **cron-job.org**) to send:
+- `GET https://hydramind.onrender.com/health` every **10 minutes**.
+
+**Free-tier caveats (honest disclosure):**
+1. Render's free tier provides **750 active instance-hours/month** (enough for one 24/7 service if no other free web services share the quota).
+2. A new deploy or manual restart still triggers a full cold start (~30–60 s).
+3. Keeping the container awake does **not** make SQLite persistent — a redeploy still resets ephemeral disk storage.

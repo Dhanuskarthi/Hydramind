@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import MapView from "./components/MapView.jsx";
-import { fetchRiskMap, fetchAlerts, fetchVillages } from "./services/api.js";
+import { fetchRiskMap, fetchAlerts, fetchVillages, wakeBackend } from "./services/api.js";
 import {
   NILGIRIS_BASELINE_DATA,
   NILGIRIS_BASELINE_ALERTS,
@@ -38,6 +38,7 @@ export default function App() {
   const [alerts, setAlerts] = useState(NILGIRIS_BASELINE_ALERTS);
   const [villages, setVillages] = useState(NILGIRIS_BASELINE_VILLAGES);
   const [loading, setLoading] = useState(false);
+  const [wakeElapsedSec, setWakeElapsedSec] = useState(0);
   const [error, setError] = useState(null);
   const [activeHistoricalEvent, setActiveHistoricalEvent] = useState(null);
 
@@ -70,11 +71,24 @@ export default function App() {
   }
 
   useEffect(() => {
+    wakeBackend();
     loadAll(district);
     const interval = setInterval(() => loadAll(district), REFRESH_MS);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [district]);
+
+  useEffect(() => {
+    if (!loading || !isDemoData) {
+      setWakeElapsedSec(0);
+      return;
+    }
+    const start = Date.now();
+    const timer = setInterval(() => {
+      setWakeElapsedSec(Math.floor((Date.now() - start) / 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [loading, isDemoData]);
 
   const handleLocationSelect = (loc) => {
     if (!loc) return;
@@ -152,6 +166,7 @@ export default function App() {
       <MapView
         riskData={riskData}
         isDemoData={isDemoData}
+        wakeElapsedSec={wakeElapsedSec}
         lastUpdated={lastUpdated}
         center={[coords.lat, coords.lon]}
         zoom={coords.zoom}

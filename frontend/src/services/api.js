@@ -58,6 +58,16 @@ export async function fetchVillages(district) {
   }
 }
 
+export async function wakeBackend() {
+  try {
+    const res = await fetchWithTimeout(`${BASE_URL}/health`, { timeout: 65000 });
+    if (!res.ok) return { ok: false };
+    return res.json();
+  } catch (err) {
+    return { ok: false };
+  }
+}
+
 export async function fetchHistory(district = "", limit = 20) {
   try {
     const q = new URLSearchParams({ limit: String(limit) });

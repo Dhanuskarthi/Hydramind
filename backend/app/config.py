@@ -66,7 +66,9 @@ class Settings:
     ENABLE_ALERT_DISPATCH: bool = os.getenv("ENABLE_ALERT_DISPATCH", "false").lower() == "true"
 
     ALLOWED_ORIGINS: list = os.getenv(
-        "ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173"
+        "ALLOWED_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,"
+        "https://hydramind-enkn.vercel.app,https://hydramind.onrender.com",
     ).split(",")
 
     RISK_THRESHOLDS = {
@@ -86,6 +88,15 @@ class Settings:
         "current_rainfall": 0.25,
         "soil_moisture": 0.15,
     }
+
+
+def get_storage_mode() -> str:
+    """Report whether runtime persistence is backed by Postgres/persistent disk or ephemeral SQLite."""
+    if os.getenv("DATABASE_URL") or os.getenv("PERSISTENT_DISK", "").lower() == "true":
+        return "persistent"
+    if str(settings.GRID_CACHE_DIR).startswith("/var/data"):
+        return "persistent"
+    return "ephemeral"
 
 
 settings = Settings()
