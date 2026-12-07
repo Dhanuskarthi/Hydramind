@@ -1,0 +1,8 @@
+{
+  "w_lstm": 0.0,
+  "w_xgb": 1.0,
+  "selected_on": "validation",
+  "weights_source": "validation_selected",
+  "label_provenance": "SYNTHETIC FALLBACK (rule-derived proxy; no GSI/Copernicus file in ml_models/data/)",
+  "generated_at": "2026-12-07T11:52:52.554864+00:00"
+}

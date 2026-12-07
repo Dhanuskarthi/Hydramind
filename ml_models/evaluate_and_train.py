@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -614,6 +615,17 @@ def main():
         calib_out.write_text(json.dumps(spatial_res["calibrator"], indent=2) + "\n", encoding="utf-8")
 
     abl = evaluate_temporal_station_ablation()
+    ensemble_weights_payload = {
+        "w_lstm": float(abl["best_w_lstm"]),
+        "w_xgb": float(abl["best_w_xgb"]),
+        "selected_on": "validation",
+        "weights_source": "validation_selected",
+        "label_provenance": provenance,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    for w_out in (ML_DIR / "ensemble_weights.json", BACKEND_DIR / "models" / "ensemble_weights.json"):
+        w_out.write_text(json.dumps(ensemble_weights_payload, indent=2) + "\n", encoding="utf-8")
+
     lat = benchmark_latency(final_model)
     write_metrics_md(provenance, spatial_res, shap_df, abl, lat, len(df))
 

@@ -2,6 +2,10 @@
 Central configuration for HydraMind.
 All values can be overridden via a `.env` file (copy `.env.example` -> `.env`).
 """
+from __future__ import annotations
+
+import json
+import logging
 import os
 from pathlib import Path
 
@@ -10,6 +14,36 @@ from dotenv import load_dotenv
 load_dotenv()
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[1]
+_logger = logging.getLogger("hydramind.config")
+
+
+def load_ensemble_weights(weights_path: Path | None = None) -> tuple[float, float, str]:
+    """Load ensemble weights from JSON (defaulting to w_lstm=0.00, w_xgb=1.00 with a warning if missing)."""
+    env_override = os.getenv("ENSEMBLE_W_LSTM")
+    if env_override is not None:
+        w_lstm = max(0.0, min(1.0, float(env_override)))
+        return w_lstm, round(1.0 - w_lstm, 4), "env_override"
+
+    target = weights_path or (Path(os.getenv("MODEL_DIR", str(_BACKEND_ROOT / "models"))) / "ensemble_weights.json")
+    if not target.exists():
+        _logger.warning(
+            "Ensemble weights file not found at %s; falling back to w_lstm=0.00, w_xgb=1.00",
+            target,
+        )
+        return 0.0, 1.0, "fallback_default"
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+        w_lstm = max(0.0, min(1.0, float(payload["w_lstm"])))
+        w_xgb = max(0.0, min(1.0, float(payload.get("w_xgb", round(1.0 - w_lstm, 4)))))
+        src = str(payload.get("weights_source", "validation_selected"))
+        return w_lstm, w_xgb, src
+    except Exception as exc:  # noqa: BLE001
+        _logger.warning(
+            "Failed to parse ensemble weights at %s (%s); falling back to w_lstm=0.00, w_xgb=1.00",
+            target,
+            exc,
+        )
+        return 0.0, 1.0, "fallback_default"
 
 
 class Settings:
@@ -19,6 +53,9 @@ class Settings:
     GRID_SIZE_METERS: int = int(os.getenv("GRID_SIZE_METERS", "150"))
     DEFAULT_DISTRICT: str = os.getenv("DEFAULT_DISTRICT", "The Nilgiris, India")
     MODEL_DIR: Path = Path(os.getenv("MODEL_DIR", str(_BACKEND_ROOT / "models")))
+    ENSEMBLE_W_LSTM: float
+    ENSEMBLE_W_XGB: float
+    ENSEMBLE_WEIGHTS_SOURCE: str
     GRID_CACHE_DIR: Path = Path(os.getenv("GRID_CACHE_DIR", str(_BACKEND_ROOT / "cache" / "grids")))
     ENABLE_BACKGROUND_REFRESH: bool = os.getenv("ENABLE_BACKGROUND_REFRESH", "true").lower() == "true"
 
@@ -52,3 +89,6 @@ class Settings:
 
 
 settings = Settings()
+settings.ENSEMBLE_W_LSTM, settings.ENSEMBLE_W_XGB, settings.ENSEMBLE_WEIGHTS_SOURCE = load_ensemble_weights(
+    settings.MODEL_DIR / "ensemble_weights.json"
+)

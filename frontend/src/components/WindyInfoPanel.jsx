@@ -48,7 +48,7 @@ const FILTER_CONFIG = {
   soil: { color: "#4ade80", label: "Soil Moisture", unit: "%" },
 };
 
-export default function WindyInfoPanel({ activeFilter, center }) {
+export default function WindyInfoPanel({ activeFilter, center, temporalTrend = null }) {
   const [weather, setWeather] = useState(null);
   const [historyItems, setHistoryItems] = useState([]);
   const [expanded, setExpanded] = useState(false);
@@ -92,6 +92,23 @@ export default function WindyInfoPanel({ activeFilter, center }) {
         </span>
         <span className="w-info-label">{cfg.label}</span>
       </div>
+
+      {temporalTrend && temporalTrend.lstm_probability != null && (
+        <div
+          style={{
+            marginTop: 6,
+            fontSize: 10,
+            color: "rgba(255,255,255,0.7)",
+            display: "flex",
+            justifyContent: "space-between",
+            gap: 8,
+          }}
+          title={temporalTrend.note || "Informational LSTM rainfall-trend signal (not blended into risk score)"}
+        >
+          <span>Rainfall trend (informational):</span>
+          <strong style={{ color: "#94a3b8" }}>{Math.round(Number(temporalTrend.lstm_probability) * 100)}%</strong>
+        </div>
+      )}
 
       {historyItems.length >= 2 && (
         <div style={{ marginTop: 6 }} title="Recent /predict mean flood probability trend">

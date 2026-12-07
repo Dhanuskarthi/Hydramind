@@ -208,13 +208,11 @@ async def predict_flood_risk(
     xgb_flood_proba = xgb_predictor.predict_proba(feature_df, calibrated=True)
     cell_drivers = xgb_predictor.explain_top_features(feature_df, top_k=3)
 
-    # ── Ensemble: LSTM (temporal) + XGBoost (spatial) ─────────────────
-    #    LSTM captures "is it going to flood based on recent rain trends?"
-    #    XGBoost captures "how vulnerable is this specific cell?"
-    #    Final = weighted blend of both signals.
+    # ── Ensemble: weights loaded from models/ensemble_weights.json via config.py ──
     import numpy as np  # noqa: PLC0415
-    LSTM_WEIGHT = 0.35
-    XGB_WEIGHT = 0.65
+
+    w_lstm = settings.ENSEMBLE_W_LSTM
+    w_xgb = settings.ENSEMBLE_W_XGB
     rain_ok = not bool(rainfall.get("is_fallback", False))
     osm_ok = not bool(osm_data.get("data_unavailable"))
     dem_ok = bool("elevation_m" in grid and grid["elevation_m"].notna().any())
@@ -222,8 +220,9 @@ async def predict_flood_risk(
 
     grid["raw_probability"] = np.round(np.clip(xgb_raw_proba, 0.0, 1.0), 4)
     grid["flood_probability"] = np.clip(
-        LSTM_WEIGHT * lstm_flood_risk + XGB_WEIGHT * xgb_flood_proba,
-        0.0, 1.0,
+        w_lstm * lstm_flood_risk + w_xgb * xgb_flood_proba,
+        0.0,
+        1.0,
     )
     grid["calibrated"] = xgb_predictor.is_calibrated
     grid["confidence_tag"] = [
@@ -296,9 +295,16 @@ async def predict_flood_risk(
     except Exception as exc:  # noqa: BLE001
         logger.warning("Failed to log prediction history: %s", exc)
 
+    temporal_trend = {
+        "lstm_probability": round(float(lstm_flood_risk), 3),
+        "informational_only": True,
+        "note": "LSTM 7-day rainfall-trend signal (informational; not blended into score when w_lstm=0.00)",
+    }
     payload = {
         "district": district_meta["canonical_name"],
         "district_metadata": district_meta,
+        "weights_source": settings.ENSEMBLE_WEIGHTS_SOURCE,
+        "temporal_trend": temporal_trend,
         "risk_map": {
             "type": "FeatureCollection",
             "features": risk_map_geojson["features"],
@@ -319,10 +325,13 @@ async def predict_flood_risk(
             "grid_size_m": settings.GRID_SIZE_METERS,
             "total_cells": len(grid),
             "lstm_flood_risk": round(lstm_flood_risk, 3),
+            "temporal_trend": temporal_trend,
             "current_rainfall_mm": round(current_rain, 2),
             "soil_moisture_pct": round(soil_moisture_pct, 1),
-            "ensemble_weights": {"lstm": LSTM_WEIGHT, "xgboost": XGB_WEIGHT},
+            "ensemble_weights": {"lstm": w_lstm, "xgboost": w_xgb},
+            "weights_source": settings.ENSEMBLE_WEIGHTS_SOURCE,
             "calibrated": xgb_predictor.is_calibrated,
+            "calibration_applied_to": "xgboost_only" if xgb_predictor.is_calibrated else None,
             "risk_distribution": risk_distribution,
             "unet_enabled": include_unet,
             "data_quality": {
@@ -420,9 +429,9 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
     xgb_source = "xgboost" if xgb_predictor.is_loaded else "heuristic"
     custom_drivers = xgb_predictor.explain_top_features(feature_df, top_k=3)[0]
 
-    LSTM_WEIGHT = 0.35
-    XGB_WEIGHT = 0.65
-    blended_risk = float(np.clip(LSTM_WEIGHT * lstm_risk + XGB_WEIGHT * xgb_proba, 0.0, 1.0))
+    w_lstm = settings.ENSEMBLE_W_LSTM
+    w_xgb = settings.ENSEMBLE_W_XGB
+    blended_risk = float(np.clip(w_lstm * lstm_risk + w_xgb * xgb_proba, 0.0, 1.0))
     confidence_tag = xgb_predictor.compute_confidence_tag(blended_risk, data_complete=True)
 
     slope_norm = max(0.0, (req.slope_deg - 10.0) / 35.0)
@@ -464,6 +473,13 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
         "flood_probability": round(blended_risk, 3),
         "raw_xgboost_probability": round(xgb_raw, 3),
         "calibrated": xgb_predictor.is_calibrated,
+        "calibration_applied_to": "xgboost_only" if xgb_predictor.is_calibrated else None,
+        "weights_source": settings.ENSEMBLE_WEIGHTS_SOURCE,
+        "temporal_trend": {
+            "lstm_probability": round(lstm_risk, 3),
+            "informational_only": True,
+            "note": "LSTM 7-day rainfall-trend signal (informational; not blended into score when w_lstm=0.00)",
+        },
         "confidence_tag": confidence_tag,
         "top_drivers": custom_drivers,
         "risk_level": risk_level,
@@ -475,7 +491,8 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
         "ensemble_breakdown": {
             "lstm_temporal_risk": round(lstm_risk, 3),
             "xgboost_spatial_risk": round(xgb_proba, 3),
-            "weights": {"lstm": LSTM_WEIGHT, "xgboost": XGB_WEIGHT},
+            "weights": {"lstm": w_lstm, "xgboost": w_xgb},
+            "weights_source": settings.ENSEMBLE_WEIGHTS_SOURCE,
         },
         "recommended_action": action,
         "timestamp": datetime.now(timezone.utc).isoformat(),

@@ -284,7 +284,11 @@ export default function MapView({
       )}
 
       {/* ── Floating Atmospheric Info Panel ── */}
-      <WindyInfoPanel activeFilter={activeFilter} center={clickedPos || center} />
+      <WindyInfoPanel
+        activeFilter={activeFilter}
+        center={clickedPos || center}
+        temporalTrend={riskData?.temporal_trend || riskData?.pipeline_metadata?.temporal_trend}
+      />
 
       {/* ── Active Historical Satellite Overlay Card ── */}
       {activeHistoricalEvent && (

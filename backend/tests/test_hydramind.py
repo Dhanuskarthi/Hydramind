@@ -392,3 +392,40 @@ def test_phase_c_security_headers_and_size_limit():
 
     r_big = client.post("/api/v1/predict/custom", headers={"Content-Length": str(5 * 1024 * 1024)}, json={})
     assert r_big.status_code == 413
+
+
+def test_phase_1_ensemble_weights_loaded_and_predict_custom():
+    from app.config import load_ensemble_weights
+
+    w_lstm, w_xgb, src = load_ensemble_weights(settings.MODEL_DIR / "ensemble_weights.json")
+    assert w_lstm == 0.0
+    assert w_xgb == 1.0
+    assert src == "validation_selected"
+
+    res = _run_sync_coro(
+        predict.predict_custom_scenario(
+            predict.CustomScenarioRequest(
+                rainfall_24h_mm=180.0,
+                soil_moisture_pct=85.0,
+                elevation_m=1200.0,
+                slope_deg=30.0,
+                dist_to_river_m=100.0,
+                urban_density_pct=45.0,
+            )
+        )
+    )
+    assert res["weights_source"] == "validation_selected"
+    assert res["temporal_trend"]["informational_only"] is True
+    assert 0.0 <= res["temporal_trend"]["lstm_probability"] <= 1.0
+    assert res["calibration_applied_to"] == "xgboost_only"
+    assert res["ensemble_breakdown"]["weights"] == {"lstm": 0.0, "xgboost": 1.0}
+    assert res["flood_probability"] == pytest.approx(res["ensemble_breakdown"]["xgboost_spatial_risk"], abs=1e-3)
+
+
+def test_phase_1_missing_weights_file_fallback(tmp_path, caplog):
+    from app.config import load_ensemble_weights
+
+    with caplog.at_level("WARNING"):
+        w_lstm, w_xgb, src = load_ensemble_weights(tmp_path / "missing_ensemble_weights.json")
+    assert (w_lstm, w_xgb, src) == (0.0, 1.0, "fallback_default")
+    assert any("Ensemble weights file not found" in rec.message for rec in caplog.records)
