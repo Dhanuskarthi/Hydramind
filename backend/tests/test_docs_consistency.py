@@ -59,19 +59,19 @@ def test_metrics_md_numbers_match_submission_docs():
     assert lstm_test is not None, "Could not parse LSTM test row in docs/metrics.md"
     lstm_f1 = lstm_test.group(1)
 
-    real_xgb = re.search(
-        r"\| XGBoost \(rain \+ soil \+ elev\) \| [^|]+ \| [^|]+ \| [^|]+ \| (\d+\.\d+)",
-        metrics_text.split("## 3. Real vs Synthetic")[1],
-    )
-    assert real_xgb is not None, "Could not parse Real XGBoost row in docs/metrics.md"
-    real_xgb_auc = real_xgb.group(1)
+    real_sec = metrics_text.split("## 3. Real vs Synthetic")[1]
+    assert "insufficient positives" in real_sec
+    assert "6848" in real_sec and "6624" in real_sec
+    rain_m = re.search(r"Observed Open-Meteo 24h Rain \| `(\d+\.\d+ mm)`", real_sec)
+    assert rain_m is not None
+    event_rain = rain_m.group(1)
 
     for doc_name, text in [
         ("README.md", readme_text),
         ("docs/mini_project_report.md", report_text),
         ("docs/presentation_and_demo.md", slides_text),
     ]:
-        for val in (xgb_f1, xgb_auc, logreg_f1, lstm_f1, real_xgb_auc, "15.34 mm"):
+        for val in (xgb_f1, xgb_auc, logreg_f1, lstm_f1, event_rain, "88.2%", "insufficient positives", "6,624"):
             assert val in text, f"Expected metric {val} from docs/metrics.md to appear in {doc_name}"
 
 

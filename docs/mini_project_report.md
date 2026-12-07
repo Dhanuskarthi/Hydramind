@@ -125,10 +125,10 @@ All figures are reproduced by `ml_models/evaluate_and_train.py` and recorded in 
   - `LSTM Only`: `F1 = 0.286 [0.000, 0.516]`, `ROC-AUC = 0.663 [0.469, 0.831]`
   - `XGBoost (rain+soil+elev)`: `F1 = 0.842 [0.615, 1.000]`, `ROC-AUC = 0.945 [0.872, 1.000]`
   - **Val-Selected Ensemble (`0.00 LSTM + 1.00 XGB`)**: `F1 = 0.842 [0.615, 1.000]`, `ROC-AUC = 0.945 [0.872, 1.000]`
-- **Real vs Synthetic Evaluation (`Open-Meteo 2018–2025` + `events_real.csv`, `n = 6,624` sequences, `9` real events)**:
-  - Year-split (`Train 2018–2022`, `Val 2023`, `Test 2024–2025` with `1` positive): `XGBoost ROC-AUC = 0.789`, `RF = 0.737`, `LSTM = 0.692`, `LogReg = 0.620`, `IMD Threshold = 0.500`.
-  - OOS Case-Study (`n = 2,484`, `5` events): Mean Open-Meteo 24h rain on documented event days was `15.34 mm` vs `5.97 mm` on non-event days.
-- **Measured CPU Latency**: LSTM `1.43 ms`, XGBoost (1 cell) `2.64 ms`, XGBoost (500 cells) `3.45 ms`.
+- **Real vs Synthetic Evaluation (`Open-Meteo 2018–2025` + `events_real.csv`, `6,848` raw days → `6,624` sequences, `3` verified in-district events)**:
+  - Year-split (`Train 2018–2022` `2` pos, `Val 2023` `1` pos, `Test 2024–2025` `0` pos; Wayanad 2024 excluded as `out_of_district`): `insufficient positives` (`< 5` positives) for headline F1/ROC-AUC.
+  - Case-Study Validation (`6,624` sequences): Mean Open-Meteo 24h rain on verified event days was `13.60 mm` vs `7.41 mm` on non-event days; out-of-sample `2023-11-23 Coonoor` ranked at `88.2%` percentile among all monsoon days.
+- **Measured CPU Latency**: LSTM `1.12 ms`, XGBoost (1 cell) `2.63 ms`, XGBoost (500 cells) `3.45 ms`.
 
 ---
 
@@ -167,7 +167,7 @@ All **23 backend tests** (`backend/tests/test_hydramind.py` and `test_lstm_parit
 
 ### Limitations
 - **Label Provenance (`ml_models/DATA_SOURCES.md`):** Training and evaluation labels are synthetic/rule-derived proxies (`SYNTHETIC FALLBACK`) because GSI Bhukosh and Copernicus EMS event files are not bundled; field accuracy is unverified against observed disasters.
-- **Spatial & Temporal Extent:** Station records cover 4 Nilgiris stations (`RS01`–`RS04`) over June–August 2024; 9 spatial terrain features are unavailable at station points and dropped from the station ablation.
+- **Spatial & Temporal Extent:** Synthetic station workbook covers 4 Nilgiris stations (`RS01`–`RS04`) over June–August 2024 (`368` rows, `76` test sequences); the real Open-Meteo archive covers `2018–2025` Jun–Dec (`6,848` raw days → `6,624` 7-day sequences, `3` verified in-district events). 9 spatial terrain features are unavailable at station points and dropped from the station ablation.
 - **U-Net & Dispatch:** `unet.pt` is absent (`unet: fallback`); alert workflow persists to SQLite with approve/reject/audit log, while external SMS/WhatsApp dispatch remains behind `ENABLE_ALERT_DISPATCH=false`.
 - **Ephemeral Render Storage (Free-Tier Trade-Off):** On Render's free tier, prediction history and drafted alerts live on ephemeral disk and reset on every redeploy or container restart (`storage_mode: "ephemeral"` in `/health`). This is an intentional free-tier trade-off rather than a bug (see `docs/DEPLOY_RENDER.md`).
 - **No Operational Validation:** Not validated against official IMD/NDMA warnings; prototype only.

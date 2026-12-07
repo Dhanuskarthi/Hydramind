@@ -78,40 +78,46 @@
 
 ## 3. Real vs Synthetic Evaluation (`Open-Meteo 2018–2025` + `events_real.csv`)
 
-**Section Provenance:** `REAL (Open-Meteo + events_real.csv, n real positives = 9)`
+**Section Provenance:** `REAL (Open-Meteo + events_real.csv, n real positives = 3)`
 
-- **Real Dataset**: `6624` monsoon station-day sequences (Jun–Dec 2018–2025), `9` documented event positives (`ml_models/data/events_real.csv`).
-- **Year-Based Temporal Split**: Train 2018–2022 (`n=4140`, `4` pos) → Val 2023 (`n=828`, `4` pos) → Test 2024–2025 (`n=1656`, `1` pos).
-- **Val-Selected Real Weights**: `w_lstm = 1.00`, `w_xgb = 0.00`.
-
-> **Small-Sample Notice:** Only `1` documented real positive event exists in the 2024–2025 test split, so headline F1/ROC-AUC on 2024–2025 is underpowered; we therefore emphasize the **Out-of-Sample Case-Study Validation (2023–2025)** below.
+- **Real Dataset**: `6848` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `6624` 7-day sequences, `3` verified in-district event positives (`ml_models/data/events_real.csv`; Wayanad 2024 excluded as `out_of_district`).
+- **Year-Based Temporal Split**: Train 2018–2022 (`n=4140`, `2` pos) → Val 2023 (`n=828`, `1` pos) → Test 2024–2025 (`n=1656`, `0` pos).
+- **Val-Selected Real Candidate Weights**: `w_lstm = 0.00`, `w_xgb = 1.00` (informational only; `< 5` validation positives).
 
 | Model Variant (Real 2024–2025 Test) | Precision | Recall | F1 | ROC-AUC | PR-AUC |
 |---|---|---|---|---|---|
-| IMD Rain Threshold (`>= 64.5 mm/24h`) | 0.000 | 0.000 | 0.000 | 0.500 | 0.001 |
-| Logistic Regression (rain + soil) | 0.000 | 0.000 | 0.000 | 0.620 | 0.002 |
-| Random Forest (rain + soil + elev) | 0.000 | 0.000 | 0.000 | 0.737 | 0.002 |
-| LSTM Only (7-day sequence) | 0.000 | 0.000 | 0.000 | 0.692 | 0.002 |
-| XGBoost (rain + soil + elev) | 0.000 | 0.000 | 0.000 | 0.789 | 0.003 |
-| Ensemble (`1.00 LSTM + 0.00 XGB`) | 0.000 | 0.000 | 0.000 | 0.692 | 0.002 |
+| IMD Rain Threshold (`>= 64.5 mm/24h`) | insufficient positives | insufficient positives | insufficient positives | insufficient positives | insufficient positives |
+| Logistic Regression (rain + soil) | insufficient positives | insufficient positives | insufficient positives | insufficient positives | insufficient positives |
+| Random Forest (rain + soil + elev) | insufficient positives | insufficient positives | insufficient positives | insufficient positives | insufficient positives |
+| LSTM Only (7-day sequence) | insufficient positives | insufficient positives | insufficient positives | insufficient positives | insufficient positives |
+| XGBoost (rain + soil + elev) | insufficient positives | insufficient positives | insufficient positives | insufficient positives | insufficient positives |
+| Ensemble (validation-selected) | insufficient positives | insufficient positives | insufficient positives | insufficient positives | insufficient positives |
 
-### Case-Study Validation (Out-of-Sample 2023–2025: Documented Event Days vs Non-Event Days)
+### Case-Study Validation (Verified Event Days vs Non-Event Monsoon Days)
 
-Across `n = 2484` out-of-sample monsoon days (`5` documented event station-days):
+Across all `n = 6624` monsoon sequences (`3` verified in-district event station-days):
 
-| Signal | Documented Event Days (Mean) | Non-Event Monsoon Days (Mean) |
+| Signal | Verified Event Days (Mean) | Non-Event Monsoon Days (Mean) |
 |---|---|---|
-| Observed Open-Meteo 24h Rain | `15.34 mm` | `5.97 mm` |
-| XGBoost Predicted Probability | `0.001` | `0.004` |
-| LSTM Temporal Trend Score | `0.000` | `0.003` |
+| Observed Open-Meteo 24h Rain | `13.60 mm` | `7.41 mm` |
+| XGBoost Predicted Probability | `0.662` | `0.001` |
+| LSTM Temporal Trend Score | `0.000` | `0.016` |
+
+#### Per-Event Percentile Rank (XGBoost Predicted Probability Across All 6,624 Monsoon Days)
+
+| Date | Station | Observed 24h Rain | XGBoost Prob | LSTM Trend | Percentile Rank |
+|---|---|---|---|---|---|
+| 2023-11-23 | Coonoor | 17.80 mm | 0.0010 | 0.0001 | 88.2% |
+| 2019-08-08 | Ooty | 13.20 mm | 0.9943 | 0.0000 | 100.0% |
+| 2019-08-09 | Ooty | 9.80 mm | 0.9914 | 0.0000 | 100.0% |
 
 ## 4. Measured CPU Inference Latency
 
 | Operation | Measured Mean Latency |
 |---|---|
-| LSTM 7-day sequence (`NumPy/h5py`) | 1.27 ms |
-| XGBoost single cell (12 features) | 3.11 ms |
-| XGBoost 500-cell district batch | 4.80 ms |
+| LSTM 7-day sequence (`NumPy/h5py`) | 1.12 ms |
+| XGBoost single cell (12 features) | 2.63 ms |
+| XGBoost 500-cell district batch | 3.45 ms |
 
 ## 5. Limitations
 

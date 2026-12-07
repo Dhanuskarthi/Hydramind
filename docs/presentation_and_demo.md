@@ -23,7 +23,7 @@
 - **Speaker Notes**: Explain why we load `.keras` weights with `h5py`+NumPy instead of full TensorFlow (~450 MB RAM) to fit Render's 512 MB free tier, and why validation-only weight selection set `w_lstm = 0.00` instead of overriding validation with a hardcoded prior.
 
 ### Slide 6: Spatial Evaluation, Leakage-Free Ablation & Real-Data Case Study
-- **Content**: `GroupKFold` (`SYNTHETIC FALLBACK`, 1000x bootstrap CI): XGBoost `F1 = 0.590 [0.546, 0.632]`, `ROC-AUC = 0.846 [0.826, 0.867]`; LogReg (12f) `F1 = 0.611`, RF `F1 = 0.562`. Temporal Train/Val/Test (`n=76` test, real station `Elevation_m` only): LogReg `F1 = 0.900`, RF `0.842`, XGB `0.842`, LSTM `0.286`, Val-selected ensemble (`0.00/1.00`) `0.842`. Real-data (`Open-Meteo 2018–2025` + `9` citable events): `XGBoost ROC-AUC = 0.789`; OOS event rain `15.34 mm` vs `5.97 mm`.
+- **Content**: `GroupKFold` (`SYNTHETIC (rule-derived proxy)`, 1000x bootstrap CI): XGBoost `F1 = 0.590 [0.546, 0.632]`, `ROC-AUC = 0.846 [0.826, 0.867]`; LogReg (12f) `F1 = 0.611`, RF `F1 = 0.562`. Temporal Train/Val/Test (`n=76` test, real station `Elevation_m` only): LogReg `F1 = 0.900`, RF `0.842`, XGB `0.842`, LSTM `0.286`, Val-selected (`0.00/1.00`) `0.842`. Real-data (`6,848` raw days → `6,624` seqs, `3` verified events): `insufficient positives` (`< 5`) for headline Test F1/ROC-AUC; Case-Study rain `13.60 mm` vs `7.41 mm`, OOS `2023-11-23 Coonoor` at `88.2%` percentile rank.
 - **Speaker Notes**: Emphasize leakage-free evaluation (spatial `GroupKFold` + chronological Train/Val/Test with validation-only weight selection, real station elevation without invented terrain constants, and honest comparison against non-rule baselines).
 
 ### Slide 7: Data Honesty, Explainability & Engineering Guardrails
