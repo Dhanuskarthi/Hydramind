@@ -17,8 +17,8 @@ flowchart TB
     end
 
     subgraph ML["Dual-Stream ML & Fusion"]
-        LSTM["LSTM Forecaster (0.35)\nNumPy/h5py .keras weights"]
-        XGB["XGBoost Classifier (0.65)\n12 shared FEATURE_COLUMNS"]
+        LSTM["LSTM Forecaster (w=0.00, informational trend)\nNumPy/h5py .keras weights"]
+        XGB["XGBoost Classifier (w=1.00, Platt-calibrated)\n12 shared FEATURE_COLUMNS"]
         UNET["U-Net Segmentor\n(Fallback when unet.pt absent)"]
         FUS["FloodRiskFusion (UTM CRS)\n+ DecisionEngine"]
     end

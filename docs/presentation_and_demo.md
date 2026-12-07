@@ -18,9 +18,9 @@
 - **Content**: Open-Meteo, SRTM DEM, OpenStreetMap, SoilGrids, plus explicit note on `nilgiris_landslide_dataset.xlsx` (synthetic/illustrative schema).
 - **Speaker Notes**: Be transparent: no real GSI/NDMA field labels were bundled, so we clearly label synthetic training data and UI demo baselines.
 
-### Slide 5: Dual-Stream ML Ensemble
-- **Content**: Shared 12-feature `FEATURE_COLUMNS` (`features.py`), XGBoost (`0.65`), Keras LSTM (`0.35`, loaded via lightweight `h5py`+NumPy), optional U-Net (`fallback`).
-- **Speaker Notes**: Explain why we load `.keras` weights with `h5py`+NumPy instead of full TensorFlow (~450 MB RAM) to fit Render's 512 MB free tier.
+### Slide 5: Dual-Stream ML Architecture & Evidence-Based Weights
+- **Content**: Shared 12-feature `FEATURE_COLUMNS` (`features.py`), Platt-calibrated XGBoost (`w_xgb = 1.00`), Keras LSTM (`w_lstm = 0.00`, loaded via lightweight `h5py`+NumPy and surfaced as informational `temporal_trend`), optional U-Net (`fallback`). Weights loaded from `models/ensemble_weights.json`.
+- **Speaker Notes**: Explain why we load `.keras` weights with `h5py`+NumPy instead of full TensorFlow (~450 MB RAM) to fit Render's 512 MB free tier, and why validation-only weight selection set `w_lstm = 0.00` instead of overriding validation with a hardcoded prior.
 
 ### Slide 6: Spatial Evaluation, Leakage-Free Ablation & TreeSHAP
 - **Content**: Label Provenance: `SYNTHETIC FALLBACK`. `GroupKFold` (4 Nilgiris zones, 1000x bootstrap CI): XGBoost `F1 = 0.590 [0.546, 0.632]`, `ROC-AUC = 0.846 [0.826, 0.867]`; LogReg (12f) `F1 = 0.611`, RF `F1 = 0.562`. Temporal Train/Val/Test (`n=76` test, real station `Elevation_m` only): LogReg `F1 = 0.900`, RF `0.842`, XGB `0.842`, LSTM `0.286`, Val-selected ensemble (`0.00/1.00`) `0.842`. Top SHAP: Rainfall, Elevation, River Distance.

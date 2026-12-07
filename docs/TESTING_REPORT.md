@@ -26,7 +26,7 @@ Executed via `backend\venv\Scripts\python.exe` — **14 / 14 PASSED**:
 
 Executed via `backend\venv\Scripts\python.exe ..\ml_models\evaluate_and_train.py`:
 - XGBoost 4-fold `GroupKFold` OOF: `F1=0.590`, `ROC-AUC=0.846`, `PR-AUC=0.669`, `Brier=0.1119`.
-- Ablation (`n=76`, 11 positives): Threshold `0.429`, LSTM `0.286`, XGBoost `0.529`, Ensemble `(0.35/0.65)` `0.552`.
+- Temporal + Station Ablation (`n=76`, 11 positives, val-selected `0.00 / 1.00`): LogReg `F1=0.900`, RF `0.842`, XGBoost `0.842`, LSTM `0.286`.
 - CPU Inference Latency: LSTM `1.23 ms`, XGBoost (1 cell) `3.21 ms`, XGBoost (500 cells) `4.27 ms`.
 
 ## 3. Frontend Production Build (`frontend/`)

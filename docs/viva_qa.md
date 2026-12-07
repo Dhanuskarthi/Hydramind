@@ -1,10 +1,10 @@
-# HydraMind — 25 Likely Viva Questions & Answers
+# HydraMind — 32 Viva Questions & Answers
 
 1. **Why combine XGBoost and LSTM instead of using a single model?**
    XGBoost handles static/spatial tabular features per grid cell (elevation, slope, river distance, soil clay/permeability), while the LSTM summarizes a 7-day temporal rainfall + soil-moisture sequence. Late fusion combines *where* is vulnerable with *when* rainfall is surging.
 
-2. **How did you choose the `0.35` LSTM and `0.65` XGBoost weights?**
-   In `ml_models/evaluate_and_train.py`, we ran a weight sweep (`w_lstm` from `0.00` to `1.00`) on the held-out station sequences (`n=76`). `0.35 / 0.65` achieved the best `F1 (0.552)`, `ROC-AUC (0.913)`, and `PR-AUC (0.772)` compared to `0.00/1.00` (`F1 0.529`) and `0.50/0.50` (`F1 0.500`).
+2. **How did you choose the ensemble weights (`w_lstm = 0.00, w_xgb = 1.00`)?**
+   In `ml_models/evaluate_and_train.py`, we run a weight sweep (`w_lstm` from `0.00` to `1.00`) strictly on the **Validation** split (`Jul 26 – Aug 12`), never on Test. On this synthetic dataset, `w_lstm = 0.00, w_xgb = 1.00` achieved the best validation F1 (`0.880`), so the LSTM contributed nothing to the score and `evaluate_and_train.py` writes `0.00 / 1.00` to `models/ensemble_weights.json` (`weights_source: "validation_selected"`). The LSTM output is still surfaced as an informational `temporal_trend` signal rather than blended into the risk score.
 
 3. **Why is the LSTM standalone F1 only `0.286`?**
    The held-out time-series test split has only `76` sequences and `11` positive events, and the source workbook is synthetic. We explicitly report this in `docs/metrics.md` and use the LSTM strictly as a temporal trend component.
@@ -89,3 +89,9 @@
 
 30. **How does HydraMind differ from Google Flood Hub or IMD, and what are the ethics of deploying it?**
     Google Flood Hub focuses on gauged river basins (`Nevo et al., 2022`) and IMD issues official regional warnings; HydraMind is a district-scale (150 m) open-data research prototype for ungauged/steep hill corridors. Ethically, a student/research prototype must never impersonate official authorities—hence persistent `DEMO / Research Prototype` disclaimers and human-in-the-loop alert approval. If real GSI/Copernicus labels are supplied, the first step is re-running `evaluate_and_train.py` on those observed events before any field pilot.
+
+31. **Why does plain logistic regression beat XGBoost on the temporal test set?**
+    Because the synthetic station label is a simple rule over 24h rainfall and soil moisture (`Rainfall >= 64.5 mm` or `3d >= 100 mm & Soil >= 45%`), a linear boundary fits it directly (`LogReg F1 = 0.900, ROC-AUC = 0.985` vs `XGBoost F1 = 0.842, ROC-AUC = 0.945`). This is a limitation of the synthetic rule-derived labels, not evidence that logistic regression is better for real floods; joining real GSI/Copernicus event labels is the planned fix.
+
+32. **Why keep the LSTM if it adds nothing (`w_lstm = 0.00`) here?**
+    The held-out test set is small (`n = 76` sequences, `11` positives), giving the LSTM a very wide confidence interval (`F1 = 0.286 [0.000, 0.516]`). We keep the lightweight `h5py`+NumPy LSTM as an informational `temporal_trend` indicator in the API and UI so multi-day rainfall accumulation remains visible, and will re-evaluate its ensemble weight once real multi-year event data are joined.

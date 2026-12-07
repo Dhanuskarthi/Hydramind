@@ -2,7 +2,7 @@
 
 ## 1. Abstract (~150 Words)
 
-Monsoon-induced flash floods and slope failures in mountainous districts such as The Nilgiris (Tamil Nadu) develop rapidly, often outpacing coarse regional weather bulletins. **HydraMind** is an open-data, full-stack disaster risk mapping research prototype built with **FastAPI**, **React/Leaflet**, **XGBoost**, and **Keras LSTM**. The system ingests static geospatial layers—OpenStreetMap hydrology/infrastructure and SRTM Digital Elevation Models—onto an adaptive spatial vector grid (150 m target cell size, scaled dynamically for memory safety) and persists them to disk. At inference time, live Open-Meteo rainfall and soil-moisture data are combined with a dual-stream ensemble (runtime default `0.35 LSTM + 0.65 XGBoost`, evaluated alongside non-rule Logistic Regression and Random Forest baselines). Under 4-fold spatial `GroupKFold` validation on synthetic Nilgiris proxy labels (`SYNTHETIC FALLBACK`), XGBoost achieves `ROC-AUC = 0.846 [0.826, 0.867]` and `F1 = 0.590 [0.546, 0.632]`.
+Monsoon-induced flash floods and slope failures in mountainous districts such as The Nilgiris (Tamil Nadu) develop rapidly, often outpacing coarse regional weather bulletins. **HydraMind** is an open-data, full-stack disaster risk mapping research prototype built with **FastAPI**, **React/Leaflet**, **XGBoost**, and **Keras LSTM**. The system ingests static geospatial layers—OpenStreetMap hydrology/infrastructure and SRTM Digital Elevation Models—onto an adaptive spatial vector grid (150 m target cell size, scaled dynamically for memory safety) and persists them to disk. At inference time, live Open-Meteo rainfall and soil-moisture data are combined with a dual-stream architecture whose weights are loaded from `models/ensemble_weights.json` (`w_lstm = 0.00, w_xgb = 1.00`, selected on validation only; LSTM is surfaced as an informational `temporal_trend` signal, while XGBoost is Platt-calibrated and evaluated alongside non-rule Logistic Regression and Random Forest baselines). Under 4-fold spatial `GroupKFold` validation on synthetic Nilgiris proxy labels (`SYNTHETIC FALLBACK`), XGBoost achieves `ROC-AUC = 0.846 [0.826, 0.867]` and `F1 = 0.590 [0.546, 0.632]`.
 
 ---
 
@@ -41,7 +41,7 @@ Conventional flood advisories operate at coarse district or river-basin scales (
 | Aspect | Existing Baseline (IMD / Static GIS) | Proposed System (HydraMind Prototype) |
 |---|---|---|
 | Spatial Granularity | District / basin bulletins ($10\text{–}50\text{ km}$) | Adaptive vector grid ($150\text{ m}$ target, capped at 1,600 cells) |
-| Modeling Approach | Single rainfall threshold (`>= 64.5 mm`) | Late-fusion ensemble: `0.35 * LSTM + 0.65 * XGBoost` |
+| Modeling Approach | Single rainfall threshold (`>= 64.5 mm`) | Validation-selected ensemble (`w_lstm = 0.00, w_xgb = 1.00`, Platt-calibrated XGBoost + informational LSTM `temporal_trend`) |
 | Scenario Testing | Static reports only | Interactive `POST /api/v1/predict/custom` what-if simulator |
 | Observability & Honesty | Silent fallbacks or unlabelled mock data | `/api/v1/model-status` footer, `DEMO` banner, IST data age, `source` tags |
 | Cloud Footprint | Heavy GPU/TF stacks ($>1\text{ GB}$ RAM) | Lightweight `h5py` + NumPy `.keras` loader + disk grid cache ($<512\text{ MB}$) |
@@ -56,8 +56,8 @@ flowchart LR
     OSM["OpenStreetMap / SRTM DEM / SoilGrids"] --> Cache["Disk Grid Cache (GeoJSON)"]
     Cache --> Predict["FastAPI /api/v1/predict"]
     Weather["Open-Meteo Live Weather"] --> Predict
-    Predict --> LSTM["LSTM (NumPy/h5py, 0.35)"]
-    Predict --> XGB["XGBoost (12 features, 0.65)"]
+    Predict --> LSTM["LSTM (NumPy/h5py, informational trend)"]
+    Predict --> XGB["XGBoost (12 features, w=1.00, Platt-calibrated)"]
     LSTM --> Fusion["FloodRiskFusion & DecisionEngine"]
     XGB --> Fusion
     Fusion --> UI["React + Leaflet Dashboard"]

@@ -9,7 +9,7 @@ The repository included `nilgiris_landslide_dataset.xlsx`, whose own README note
 ## 3. Model
 - **XGBoost (12 shared features via `app/ai/features.py`)**: Spatial `GroupKFold` achieved `ROC-AUC = 0.846`, `PR-AUC = 0.669`, `F1 = 0.590`.
 - **Keras LSTM (`flood_risk_lstm.keras`)**: Standalone test `F1` was `0.286` (`n = 76`, 11 positives), so I repositioned it as a temporal rainfall-trend signal rather than a standalone predictor.
-- **Weight Sweep Ablation**: `0.35 * LSTM + 0.65 * XGBoost` achieved `F1 = 0.552` and `PR-AUC = 0.772`, outperforming the IMD `64.5 mm` threshold (`0.429`) and single-model baselines.
+- **Validation-Only Weight Selection**: On the chronological Train/Val/Test split (`n = 76` test, real station `Elevation_m` only), validation selected `w_lstm = 0.00, w_xgb = 1.00` (`F1 = 0.842`, `ROC-AUC = 0.945`), while plain Logistic Regression (`rain+soil`) achieved `F1 = 0.900` because the synthetic label is rule-derived.
 
 ## 4. What Failed (and How It Was Fixed)
 - **TensorFlow Runtime on 512 MB Free Tier & Windows**: Importing full TensorFlow (~450 MB RAM) failed DLL initialization locally and risked OOM on Render. Solution: extract the exact trained LSTM/Dense matrices from `flood_risk_lstm.keras` via `h5py` and execute the forward pass in NumPy (`1.23 ms`).
