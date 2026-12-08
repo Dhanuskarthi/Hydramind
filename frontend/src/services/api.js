@@ -1,14 +1,14 @@
-const BASE_URL = import.meta.env.VITE_API_URL !== undefined 
-  ? import.meta.env.VITE_API_URL 
+const envUrl = import.meta.env ? import.meta.env.VITE_API_URL : undefined;
+const BASE_URL = envUrl !== undefined
+  ? envUrl
   : (typeof window !== "undefined" && (window.location.port === "3001" || window.location.port === "3000") ? "http://localhost:8000" : "");
 
 async function fetchWithTimeout(url, options = {}) {
-  // Allow enough time (45s) for Render free-tier cold-starts to wake up without getting stuck
-  const { timeout = 45000 } = options;
+  const { timeout = 25000, fetchFn = fetch, ...fetchOpts } = options;
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeout);
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
+    const response = await fetchFn(url, { ...fetchOpts, signal: controller.signal });
     clearTimeout(id);
     return response;
   } catch (error) {
@@ -17,10 +17,13 @@ async function fetchWithTimeout(url, options = {}) {
   }
 }
 
-export async function fetchRiskMap(district) {
+export async function fetchRiskMap(district, options = {}) {
+  const { timeout = 25000, fetchFn = fetch } = options;
   try {
     const res = await fetchWithTimeout(`${BASE_URL}/api/v1/predict?district_name=${encodeURIComponent(district)}`, {
-      method: 'POST'
+      method: "POST",
+      timeout,
+      fetchFn,
     });
     if (!res.ok) throw new Error(`Risk map predict failed: ${res.status}`);
     const data = await res.json();
@@ -30,11 +33,12 @@ export async function fetchRiskMap(district) {
     return {
       district: district,
       is_offline_fallback: true,
+      fallback_reason: err.name === "AbortError" ? "timeout_25s" : err.message,
       risk_map: { type: "FeatureCollection", features: [] },
       severity: { severity_score: 0.35, alert_level: "MONITORING" },
       affected_areas: { villages_at_risk: [], infrastructure: {} },
       rescue_priorities: [],
-      alerts: []
+      alerts: [],
     };
   }
 }

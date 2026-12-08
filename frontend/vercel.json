@@ -4,6 +4,10 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/health",
+      "destination": "https://hydramind.onrender.com/health"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://hydramind.onrender.com/api/:path*"
     },

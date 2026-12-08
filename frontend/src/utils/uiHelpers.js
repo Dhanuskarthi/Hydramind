@@ -42,17 +42,17 @@ export function getBannerState({ loading, isDemoData, backendOffline, wakeElapse
   if (loading && isDemoData) {
     return {
       mode: "waking",
-      badge: `Waking server (~30–60 s)${wakeElapsedSec > 0 ? ` • ${wakeElapsedSec}s` : ""}`,
+      badge: `Live data is still loading - server is waking up${wakeElapsedSec > 0 ? ` (${wakeElapsedSec}s)` : ""}`,
       statusTag: "DEMO / SAMPLE DATA – not real alerts",
       detail: null,
-      showRetry: false,
+      showRetry: true,
       disclaimer,
     };
   }
   if (backendOffline || isDemoData) {
     return {
       mode: "offline",
-      badge: "BACKEND OFFLINE",
+      badge: "Live data is still loading - server is waking up",
       statusTag: "DEMO / SAMPLE DATA – not real alerts",
       detail: "Showing baseline sample data",
       showRetry: true,
