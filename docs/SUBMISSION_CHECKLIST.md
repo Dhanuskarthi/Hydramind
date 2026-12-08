@@ -3,7 +3,7 @@
 ## 1. URLs to Open Before the Viva
 
 1. **Live Frontend (Vercel):** `https://hydramind-enkn.vercel.app`
-2. **Backend Health (Render):** `https://hydramind.onrender.com/health` *(open 5 min early to wake Render free-tier; ~49 s cold start observed)*
+2. **Backend Health (Render, API-only native Python):** `https://hydramind.onrender.com/health` *(UI served by Vercel; open 5 min early to wake Render free-tier — ~49 s cold start observed)*
 3. **Model Status:** `https://hydramind.onrender.com/api/v1/model-status`
 4. **Supported Districts:** `https://hydramind.onrender.com/api/v1/districts`
 5. **GitHub Repo & Actions:** `https://github.com/Dhanuskarthi/Hydramind/actions` *(CI jobs: `backend` [Python 3.11, 3.12], `frontend` [Node 20], `flutter` [3.29.0])*
@@ -48,9 +48,8 @@
 ## 5. Latest Live Verification Snapshot (`docs/LIVE_CHECK.md`)
 
 ```text
-[2026-12-08 19:16–19:20 IST] Render /health (cold) -> HTTP 200 (48.52 s) | {"status":"ok","frontend_bundle":false,"storage_mode":"ephemeral"}
-[2026-12-08 19:17 IST] Render /health (warm) -> HTTP 200 (639 ms)
-[2026-12-08 19:17 IST] Render /api/v1/model-status -> HTTP 200 | {"xgboost":"loaded","xgboost_calibrated":true,"lstm":"loaded","unet":"fallback"}
-[2026-12-08 19:18 IST] Render POST /api/v1/predict?district_name=Nilgiris (warm) -> HTTP 200 (5.14 s) | ACAO: https://hydramind-enkn.vercel.app
-[2026-12-08 19:19 IST] Vercel / -> HTTP 200 | Proxy /api/v1/model-status -> HTTP 200
+[2026-12-08 19:16 IST] Render /health (cold) -> HTTP 200 (48.52 s) | {"status":"ok","frontend_bundle":false,"storage_mode":"ephemeral"}
+[2026-12-08 22:52 IST] Render /health (warm) -> HTTP 200 (122 ms) | API-only native Python; UI served by Vercel
+[2026-12-08 22:52 IST] Render POST /api/v1/predict?district_name=Nilgiris (warm) -> HTTP 200 (4.67 s) | ACAO: https://hydramind-enkn.vercel.app
+[2026-12-08 22:53 IST] Vercel / -> HTTP 200 | Proxy /health -> HTTP 200 | Playwright console_errors=0, http_errors=0
 ```
