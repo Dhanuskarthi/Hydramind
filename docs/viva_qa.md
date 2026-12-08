@@ -1,10 +1,10 @@
-# HydraMind — 35 Viva Questions & Answers
+# HydraMind — 38 Viva Questions & Answers
 
 1. **Why combine XGBoost and LSTM instead of using a single model?**
    XGBoost handles static/spatial tabular features per grid cell (elevation, slope, river distance, soil clay/permeability), while the LSTM summarizes a 7-day temporal rainfall + soil-moisture sequence. Late fusion combines *where* is vulnerable with *when* rainfall is surging.
 
 2. **How did you choose the ensemble weights (`w_lstm = 0.00, w_xgb = 1.00`)?**
-   In `ml_models/evaluate_and_train.py`, we run a weight sweep (`w_lstm` from `0.00` to `1.00`) strictly on the **Validation** split (`Jul 26 – Aug 12`), never on Test. On this synthetic dataset, `w_lstm = 0.00, w_xgb = 1.00` achieved the best validation F1 (`0.880`), so the LSTM contributed nothing to the score and `evaluate_and_train.py` writes `0.00 / 1.00` to `models/ensemble_weights.json` (`weights_source: "validation_selected"`). The LSTM output is still surfaced as an informational `temporal_trend` signal rather than blended into the risk score.
+   In `ml_models/evaluate_and_train.py`, we run a weight sweep (`w_lstm` from `0.00` to `1.00`) strictly on the **Validation** split (`Jul 26 – Aug 12`), never on Test. On this synthetic dataset, `w_lstm = 0.00, w_xgb = 1.00` achieved the best validation F1 (`0.880`), so the LSTM contributed nothing to the score and `evaluate_and_train.py` writes `0.00 / 1.00` to `models/ensemble_weights.json` (`weights_source: "validation_selected_synthetic"`). The LSTM output is still surfaced as an informational `temporal_trend` signal rather than blended into the risk score.
 
 3. **Why is the LSTM standalone F1 only `0.286`?**
    The held-out time-series test split has only `76` sequences and `11` positive events, and the source workbook is synthetic. We explicitly report this in `docs/metrics.md` and use the LSTM strictly as a temporal trend component.
@@ -104,3 +104,12 @@
 
 35. **What would change with 10x more labelled events?**
     With ~90+ verified GSI Bhukosh / Copernicus EMS events, thresholded F1 and PR-AUC would have tight confidence intervals, Platt calibration would calibrate directly to real event priors instead of synthetic proxies, and validation-only weight selection could meaningfully test whether multi-day LSTM sequences add predictive value over single-day rainfall.
+
+36. **Why did the real-data evaluation refuse to report headline F1/ROC-AUC and report an exploratory result instead?**
+    After verifying every `source_url` in `ml_models/data/events_real.csv`, only `3` in-district Nilgiris positives remained across all `6,624` monsoon sequences (`Train: 2`, `Val: 1`, `Test: 0`). Any split with fewer than `5` positives cannot produce statistically reliable F1 or ROC-AUC estimates, so `evaluate_and_train.py` enforces a `< 5` guard (`insufficient positives`) and reports an honest case-study comparison (`13.60 mm` mean 24h Open-Meteo rain on event days vs `7.41 mm` on non-event days; `2023-11-23 Coonoor` ranked at the `88.2%` percentile).
+
+37. **How was the 2024 Wayanad landslide row handled in `ml_models/data/events_real.csv`?**
+    The `2024-07-30` Mundakkai/Chooralmala landslide occurred in Wayanad (Kerala), not inside The Nilgiris station network (`RS01`–`RS04`). Rather than mislabelling it at Ooty's station coordinates, we marked it `location_precision = out_of_district` and excluded it from Nilgiris evaluation labels while retaining it in the CSV for provenance transparency.
+
+38. **How did you verify the UI across desktop and mobile, and enforce honest model/alert provenance?**
+    We captured Playwright screenshots (`1440×900`, `1024×768`, and `390×844` mobile) before and after UI fixes (`docs/screenshots/README.md`). We fixed mobile horizontal clipping (`scrollWidth === innerWidth = 390`) and overlapping bottom panels, added a 3-state banner (`waking` / `offline` with Retry / `live` with `0.00 LSTM / 1.00 XGBoost (synthetic-val)`), labelled `U-Net: disabled (no weights)` with a tooltip, marked population/shelter counts as indicative estimates, and wired `AlertPanel` into `RiskSummaryModal` with explicit `Dispatch is not enabled (prototype)` status.

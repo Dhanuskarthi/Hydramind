@@ -156,10 +156,11 @@ All **23 backend tests** (`backend/tests/test_hydramind.py` and `test_lstm_parit
 
 ## 10. Screenshots
 
-*Capture and attach screenshots from the running app under `docs/screenshots/` before final submission:*
-1. `docs/screenshots/01_map_demo_banner.png` — Main Nilgiris map with `DEMO / SAMPLE DATA` banner and model-status footer.
-2. `docs/screenshots/02_ai_predictor.png` — Custom Scenario Predictor modal showing backend `source` and indicative estimates.
-3. `docs/screenshots/03_risk_summary.png` — District Risk Summary modal.
+Playwright before/after screenshots across desktop (`1440×900`), tablet (`1024×768`), and mobile (`390×844`) plus live Vercel capture are documented in `docs/screenshots/README.md`:
+1. `docs/screenshots/after_1440_waking.png` & `docs/screenshots/after_1440_live.png` — Main Nilgiris map with 3-state waking/demo/live banner, `U-Net: disabled (no weights)` & `Weights: 0.00 LSTM / 1.00 XGBoost (synthetic-val)` footer, and loading indicator.
+2. `docs/screenshots/after_1440_summary.png` — District Risk Summary modal with indicative estimates and `AlertPanel` (`Dispatch is not enabled (prototype)`).
+3. `docs/screenshots/after_1024_live.png` & `docs/screenshots/after_390_phone.png` — Responsive tablet and phone (`390×844`, `scrollWidth = 390`) layouts with zero panel overlap.
+4. `docs/screenshots/live_vercel_1440.png` — Live Vercel deployment probe (`LIVE API • last updated 19:19 IST`).
 
 ---
 
