@@ -16,7 +16,7 @@
 - **0:30 – 1:15 (Map, TreeSHAP & Sparkline):** Click a high-risk cell to show its Platt-calibrated probability, `confidence_tag`, and plain-language **Why (Top 3 Contributing Factors)** popup. Show the top-right `WindyInfoPanel` (`Rainfall trend (informational)` + `/api/v1/history` sparkline).
 - **1:15 – 2:00 (Summary, Alerts & Archive):** Open **Summary & Alerts** (point out indicative estimates and `AlertPanel` showing `draft`/`approved`/`rejected` + **`Dispatch is not enabled (prototype)`**), then **Archive → Nilgiris 2009** (`illustrative` polygon note).
 - **2:00 – 2:45 (AI Simulator & Second District):** Open **AI Simulator**, run *Coonoor Ghat Flash Flood* against `POST /api/v1/predict/custom`, point out `weights_source: "validation_selected_synthetic"` (`w_lstm: 0.0, w_xgb: 1.0`), `calibration_applied_to: "xgboost_only"`, and `temporal_trend`. Switch to **Wayanad** (`1,656` precomputed cells) in the search bar.
-- **2:45 – 3:00 (Verification & Close):** Show `docs/metrics.md` (separating `SYNTHETIC (rule-derived proxy)` vs `REAL (Open-Meteo + events_real.csv, n real positives = 3)` with `< 5` positives guard), `29` passing backend tests + `7` frontend tests + `docs/screenshots/README.md`.
+- **2:45 – 3:00 (Verification & Close):** Show `docs/metrics.md` (separating `SYNTHETIC (rule-derived proxy)` vs `REAL (Open-Meteo + events_real.csv, n real positives = 2)` with `< 5` positives guard and separate In-sample vs Out-of-sample tables), `29` passing backend tests + `7` frontend tests + `docs/screenshots/README.md`.
 
 ---
 
@@ -38,7 +38,7 @@
 | 4 | **Temporal Test Set (`n=76`, 11 pos): LogReg vs XGBoost** | `LogReg F1 = 0.900 [0.737, 1.000]`, `XGB F1 = 0.842 [0.615, 1.000]` | `docs/metrics.md` |
 | 5 | **Temporal Test Set: LSTM Only** | `F1 = 0.286 [0.000, 0.516]`, `ROC-AUC = 0.663` | `docs/metrics.md` |
 | 6 | **Production Ensemble Weights (`validation_selected_synthetic`)** | `w_lstm = 0.00`, `w_xgb = 1.00` (selected on synthetic Val `Jul 26–Aug 12`) | `backend/models/ensemble_weights.json` |
-| 7 | **Real Open-Meteo Archive & Verified Events** | `6,848` raw days → `6,624` sequences, `3` verified in-district positives (`insufficient positives` `< 5` guard; OOS `2023-11-23 Coonoor` at `88.2%` percentile) | `docs/metrics.md` |
+| 7 | **Real Open-Meteo Archive & Verified Events** | `6,848` raw days → `6,624` sequences, `2` verified `yes` in-district positives (`insufficient positives` `< 5` guard; OOS `2023-11-23 Coonoor` at `93.4%` percentile, `17.80 mm` rain) | `docs/metrics.md` |
 | 8 | **Platt Calibration OOF Brier Improvement** | `0.1119 → 0.1065` | `backend/models/xgb_calibrator.json` |
 | 9 | **LSTM NumPy/h5py vs Keras Max Parity Diff** | `4.17e-07` across 25 inputs (tolerance `1e-4`) | `backend/tests/test_lstm_parity.py` |
 | 10 | **Wayanad Grid & Render Limits** | `1,656` cells; Cold `14.24 s`, Warm `0.146 ms`; Render `512 MB` RAM, `storage_mode: "ephemeral"` | `backend/benchmark_predict.py` |

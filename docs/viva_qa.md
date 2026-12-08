@@ -1,4 +1,4 @@
-# HydraMind — 38 Viva Questions & Answers
+# HydraMind — 40 Viva Questions & Answers
 
 1. **Why combine XGBoost and LSTM instead of using a single model?**
    XGBoost handles static/spatial tabular features per grid cell (elevation, slope, river distance, soil clay/permeability), while the LSTM summarizes a 7-day temporal rainfall + soil-moisture sequence. Late fusion combines *where* is vulnerable with *when* rainfall is surging.
@@ -97,19 +97,25 @@
     The held-out test set is small (`n = 76` sequences, `11` positives), giving the LSTM a very wide confidence interval (`F1 = 0.286 [0.000, 0.516]`). We keep the lightweight `h5py`+NumPy LSTM as an informational `temporal_trend` indicator in the API and UI so multi-day rainfall accumulation remains visible, and will re-evaluate its ensemble weight once real multi-year event data are joined.
 
 33. **What real data did you use and how many real flood events?**
-    We pulled `6,848` raw daily Open-Meteo Historical Archive station-days (`2018–2025`, `Jun–Dec`) across all 4 Nilgiris stations (`RS01`–`RS04`), which yields `6,624` 7-day sequences (`6,848 - 4×8×7`). After verifying every `source_url` in `ml_models/data/events_real.csv` and excluding `out_of_district` (Wayanad 2024) and unreachable URLs, we have `3` verified in-district Nilgiris event station-days (`2019-08-08 Ooty`, `2019-08-09 Ooty`, `2023-11-23 Coonoor`).
+    We pulled `6,848` raw daily Open-Meteo Historical Archive station-days (`2018–2025`, `Jun–Dec`) across all 4 Nilgiris stations (`RS01`–`RS04`), which yields `6,624` 7-day sequences (`6,848 - 4×8×7`). After verifying every `source_url` in `ml_models/data/events_real.csv` and excluding `out_of_district` (Wayanad 2024), unreachable (`no`), and `partial` (`2019-08-08 Ooty`) rows, we have `2` strictly verified (`verified == "yes"`) in-district Nilgiris event station-days (`2019-08-09 Ooty` and `2023-11-23 Coonoor`).
 
-34. **What does your case-study validation show?**
-    Because each split has fewer than `5` verified positives (`Train: 2`, `Val: 1`, `Test: 0`), we refuse to print headline F1/ROC-AUC (`insufficient positives`) and instead report a case-study validation across all `6,624` monsoon sequences: verified event days averaged `13.60 mm` Open-Meteo 24h rain vs `7.41 mm` on non-event days, and the out-of-sample `2023-11-23 Coonoor` event ranked at the `88.2%` percentile among all monsoon days (though raw probability `0.0010` is tiny due to `~0.05%` base rate and coarse reanalysis smoothing).
+34. **What does your real-data evaluation show when separated into in-sample vs out-of-sample?**
+    Because each split has fewer than `5` verified positives (`Train: 1`, `Val: 1`, `Test: 0`), we refuse to print headline F1/ROC-AUC (`insufficient positives`) and split the per-event breakdown cleanly: in-sample `2019-08-09 Ooty` (`train`, `9.80 mm` rain) scored `0.9933` (`100.0%`, memorisation only), while out-of-sample `2023-11-23 Coonoor` (`val`, `17.80 mm` rain) scored `0.0006` (`93.4%` / 93rd percentile). Single-point Open-Meteo grid cells may under-report localised cloudburst rain.
 
 35. **What would change with 10x more labelled events?**
     With ~90+ verified GSI Bhukosh / Copernicus EMS events, thresholded F1 and PR-AUC would have tight confidence intervals, Platt calibration would calibrate directly to real event priors instead of synthetic proxies, and validation-only weight selection could meaningfully test whether multi-day LSTM sequences add predictive value over single-day rainfall.
 
 36. **Why did the real-data evaluation refuse to report headline F1/ROC-AUC and report an exploratory result instead?**
-    After verifying every `source_url` in `ml_models/data/events_real.csv`, only `3` in-district Nilgiris positives remained across all `6,624` monsoon sequences (`Train: 2`, `Val: 1`, `Test: 0`). Any split with fewer than `5` positives cannot produce statistically reliable F1 or ROC-AUC estimates, so `evaluate_and_train.py` enforces a `< 5` guard (`insufficient positives`) and reports an honest case-study comparison (`13.60 mm` mean 24h Open-Meteo rain on event days vs `7.41 mm` on non-event days; `2023-11-23 Coonoor` ranked at the `88.2%` percentile).
+    After verifying every `source_url` in `ml_models/data/events_real.csv` and keeping only `verified == "yes"` in-district rows, only `2` positives remained across all `6,624` monsoon sequences (`Train: 1`, `Val: 1`, `Test: 0`). Any split with fewer than `5` positives cannot produce statistically reliable F1 or ROC-AUC estimates, so `evaluate_and_train.py` enforces a `< 5` guard (`insufficient positives`) and separates in-sample (`train`) from out-of-sample (`2023-2025`).
 
 37. **How was the 2024 Wayanad landslide row handled in `ml_models/data/events_real.csv`?**
     The `2024-07-30` Mundakkai/Chooralmala landslide occurred in Wayanad (Kerala), not inside The Nilgiris station network (`RS01`–`RS04`). Rather than mislabelling it at Ooty's station coordinates, we marked it `location_precision = out_of_district` and excluded it from Nilgiris evaluation labels while retaining it in the CSV for provenance transparency.
 
 38. **How did you verify the UI across desktop and mobile, and enforce honest model/alert provenance?**
     We captured Playwright screenshots (`1440×900`, `1024×768`, and `390×844` mobile) before and after UI fixes (`docs/screenshots/README.md`). We fixed mobile horizontal clipping (`scrollWidth === innerWidth = 390`) and overlapping bottom panels, added a 3-state banner (`waking` / `offline` with Retry / `live` with `0.00 LSTM / 1.00 XGBoost (synthetic-val)`), labelled `U-Net: disabled (no weights)` with a tooltip, marked population/shelter counts as indicative estimates, and wired `AlertPanel` into `RiskSummaryModal` with explicit `Dispatch is not enabled (prototype)` status.
+
+39. **Why are your 2019 results 100th percentile and does that prove the model works?**
+    No: `2019-08-09 Ooty` (`0.9933` XGBoost probability, `100.0%` percentile rank) falls inside the `2018–2022` training split (`split = train`). That high score is purely **in-sample memorisation**, not out-of-sample validation.
+
+40. **What does the one out-of-sample event show?**
+    Nothing statistically: `2023-11-23 Coonoor` (`split = val`, `17.80 mm` observed Open-Meteo rain, `93.4%` percentile rank / `0.0006` probability) is a single held-out event (`n = 1 < 5`), which is too small to draw any statistical conclusion about real-world generalisation.

@@ -78,10 +78,10 @@
 
 ## 3. Real vs Synthetic Evaluation (`Open-Meteo 2018–2025` + `events_real.csv`)
 
-**Section Provenance:** `REAL (Open-Meteo + events_real.csv, n real positives = 3)`
+**Section Provenance:** `REAL (Open-Meteo + events_real.csv, n real positives = 2)`
 
-- **Real Dataset**: `6848` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `6624` 7-day sequences, `3` verified in-district event positives (`ml_models/data/events_real.csv`; Wayanad 2024 excluded as `out_of_district`).
-- **Year-Based Temporal Split**: Train 2018–2022 (`n=4140`, `2` pos) → Val 2023 (`n=828`, `1` pos) → Test 2024–2025 (`n=1656`, `0` pos).
+- **Real Dataset**: `6848` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `6624` 7-day sequences, `2` verified (`verified == "yes"`) in-district event positives (`ml_models/data/events_real.csv`; `1` `partial` row kept in CSV but excluded from labels; Wayanad 2024 excluded as `out_of_district`).
+- **Year-Based Temporal Split**: Train 2018–2022 (`n=4140`, `1` pos) → Val 2023 (`n=828`, `1` pos) → Test 2024–2025 (`n=1656`, `0` pos).
 - **Val-Selected Real Candidate Weights**: `w_lstm = 0.00`, `w_xgb = 1.00` (informational only; `< 5` validation positives).
 
 | Model Variant (Real 2024–2025 Test) | Precision | Recall | F1 | ROC-AUC | PR-AUC |
@@ -93,31 +93,31 @@
 | XGBoost (rain + soil + elev) | insufficient positives | insufficient positives | insufficient positives | insufficient positives | insufficient positives |
 | Ensemble (validation-selected) | insufficient positives | insufficient positives | insufficient positives | insufficient positives | insufficient positives |
 
-### Case-Study Validation (Verified Event Days vs Non-Event Monsoon Days)
+### In-sample (train years 2018-2022): memorisation check, NOT validation
 
-Across all `n = 6624` monsoon sequences (`3` verified in-district event station-days):
+| Date | Station | Observed 24h Rain | Rain Percentile | XGBoost Prob | LSTM Trend | Prob Percentile Rank | Split | Verified |
+|---|---|---|---|---|---|---|---|---|
+| 2019-08-09 | Ooty | 9.80 mm | 73.9% | 0.9933 | 0.0000 | 100.0% | train | yes |
 
-| Signal | Verified Event Days (Mean) | Non-Event Monsoon Days (Mean) |
-|---|---|---|
-| Observed Open-Meteo 24h Rain | `13.60 mm` | `7.41 mm` |
-| XGBoost Predicted Probability | `0.662` | `0.001` |
-| LSTM Temporal Trend Score | `0.000` | `0.016` |
+### Out-of-sample (2023-2025)
 
-#### Per-Event Percentile Rank (XGBoost Predicted Probability Across All 6,624 Monsoon Days)
+| Date | Station | Observed 24h Rain | Rain Percentile | XGBoost Prob | LSTM Trend | Prob Percentile Rank | Split | Verified |
+|---|---|---|---|---|---|---|---|---|
+| 2023-11-23 | Coonoor | 17.80 mm | 88.3% | 0.0006 | 0.0001 | 93.4% | val | yes |
 
-| Date | Station | Observed 24h Rain | XGBoost Prob | LSTM Trend | Percentile Rank |
-|---|---|---|---|---|---|
-| 2023-11-23 | Coonoor | 17.80 mm | 0.0010 | 0.0001 | 88.2% |
-| 2019-08-08 | Ooty | 13.20 mm | 0.9943 | 0.0000 | 100.0% |
-| 2019-08-09 | Ooty | 9.80 mm | 0.9914 | 0.0000 | 100.0% |
+**Verdict:** 1 held-out real event; model ranked it at the 93rd percentile; too few events to draw a conclusion.
+
+### Data Limitations
+
+Only `verified == "yes"` rows (`2` in-district positives across `6624` monsoon sequences) are used as positive labels; `1` `partial` row (`2019-08-08 Ooty`) is retained in `ml_models/data/events_real.csv` for provenance but excluded from positive labels, and `Wayanad_Border` (`2024-07-30`) is excluded as `out_of_district`. Single-point Open-Meteo grid cells may under-report localised orographic cloudburst rainfall (see observed 24h rain column above), monitoring-station coordinates stand in for exact disaster locations, and no negative-label audit has been conducted on non-event monsoon days.
 
 ## 4. Measured CPU Inference Latency
 
 | Operation | Measured Mean Latency |
 |---|---|
-| LSTM 7-day sequence (`NumPy/h5py`) | 1.12 ms |
-| XGBoost single cell (12 features) | 2.63 ms |
-| XGBoost 500-cell district batch | 3.45 ms |
+| LSTM 7-day sequence (`NumPy/h5py`) | 1.10 ms |
+| XGBoost single cell (12 features) | 2.36 ms |
+| XGBoost 500-cell district batch | 3.10 ms |
 
 ## 5. Limitations
 

@@ -456,12 +456,19 @@ def evaluate_real_year_split_and_case_study() -> dict | None:
     om["Date_str"] = om["Date"].astype(str)
     om["Year"] = pd.to_datetime(om["Date_str"]).dt.year
 
-    # Exclude out_of_district (e.g. Wayanad 2024) and unverified ("no") rows from Nilgiris evaluation
+    # Exclude out_of_district (e.g. Wayanad 2024), unverified ("no"), and "partial" rows from positives
+    ev_partial = ev[
+        (ev["location_precision"] != "out_of_district")
+        & (ev["verified"] == "partial")
+    ].copy()
     ev_eval = ev[
         (ev["location_precision"] != "out_of_district")
-        & (ev["verified"].isin(["yes", "partial"]))
+        & (ev["verified"] == "yes")
     ].copy()
-    ev_keys = set(zip(ev_eval["date"].astype(str), ev_eval["location"].astype(str)))
+    ev_verified_map = dict(
+        zip(zip(ev_eval["date"].astype(str), ev_eval["location"].astype(str)), ev_eval["verified"].astype(str))
+    )
+    ev_keys = set(ev_verified_map.keys())
     om["Real_Event"] = [
         1 if (d, loc) in ev_keys else 0
         for d, loc in zip(om["Date_str"], om["Location"].astype(str))
@@ -540,27 +547,43 @@ def evaluate_real_year_split_and_case_study() -> dict | None:
     else:
         test_results = None
 
-    # Case-study validation across all 6,624 monsoon sequences (percentile rank of each verified event day)
+    # Case-study breakdown across all 6,624 monsoon sequences, strictly separated into In-sample (train) vs Out-of-sample (val/test)
     all_xgb = xgb_real.predict_proba(seq_df[feat_cols])[:, 1]
     all_lstm = np.array([lstm.predict(s) for s in seq_df["seq"]])
+    all_rain = seq_df["Rainfall_mm_24hr"].values.astype(float)
     ev_mask = seq_df["Real_Event"].values == 1
-    event_rows_detail = []
+    in_sample_rows = []
+    oos_rows = []
     for idx in np.where(ev_mask)[0]:
         prob_val = float(all_xgb[idx])
         pct_rank = float((all_xgb <= prob_val).mean() * 100.0)
-        event_rows_detail.append({
-            "date": str(seq_df.loc[idx, "Date_str"]),
-            "location": str(seq_df.loc[idx, "Location"]),
-            "rain_mm": float(seq_df.loc[idx, "Rainfall_mm_24hr"]),
+        rain_val = float(seq_df.loc[idx, "Rainfall_mm_24hr"])
+        rain_pct = float((all_rain <= rain_val).mean() * 100.0)
+        yr = int(seq_df.loc[idx, "Year"])
+        split_name = "train" if yr <= 2022 else ("val" if yr == 2023 else "test")
+        dt_str = str(seq_df.loc[idx, "Date_str"])
+        loc_str = str(seq_df.loc[idx, "Location"])
+        row_obj = {
+            "date": dt_str,
+            "location": loc_str,
+            "rain_mm": rain_val,
+            "rain_pct_rank": rain_pct,
             "xgb_prob": prob_val,
             "lstm_prob": float(all_lstm[idx]),
             "percentile_rank": pct_rank,
-        })
+            "split": split_name,
+            "verified": ev_verified_map.get((dt_str, loc_str), "yes"),
+        }
+        if split_name == "train":
+            in_sample_rows.append(row_obj)
+        else:
+            oos_rows.append(row_obj)
 
     return {
         "n_raw_days": len(om),
         "n_total": len(seq_df),
         "n_pos_total": int(seq_df["Real_Event"].sum()),
+        "n_partial_excluded": int(len(ev_partial)),
         "n_train": len(tr_df),
         "n_train_pos": int(y_tr.sum()),
         "n_val": len(val_df),
@@ -574,13 +597,8 @@ def evaluate_real_year_split_and_case_study() -> dict | None:
         "case_study": {
             "n_all": len(seq_df),
             "n_events": int(ev_mask.sum()),
-            "xgb_event_mean": float(np.mean(all_xgb[ev_mask])) if ev_mask.any() else float("nan"),
-            "xgb_nonevent_mean": float(np.mean(all_xgb[~ev_mask])),
-            "lstm_event_mean": float(np.mean(all_lstm[ev_mask])) if ev_mask.any() else float("nan"),
-            "lstm_nonevent_mean": float(np.mean(all_lstm[~ev_mask])),
-            "rain_event_mean": float(np.mean(seq_df.loc[ev_mask, "Rainfall_mm_24hr"])) if ev_mask.any() else float("nan"),
-            "rain_nonevent_mean": float(np.mean(seq_df.loc[~ev_mask, "Rainfall_mm_24hr"])),
-            "event_rows": event_rows_detail,
+            "in_sample_rows": in_sample_rows,
+            "oos_rows": oos_rows,
         },
     }
 
@@ -744,7 +762,7 @@ def write_metrics_md(
     if real_res is not None:
         cs = real_res["case_study"]
         lines += [
-            f"- **Real Dataset**: `{real_res['n_raw_days']}` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `{real_res['n_total']}` 7-day sequences, `{real_res['n_pos_total']}` verified in-district event positives (`ml_models/data/events_real.csv`; Wayanad 2024 excluded as `out_of_district`).",
+            f"- **Real Dataset**: `{real_res['n_raw_days']}` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `{real_res['n_total']}` 7-day sequences, `{real_res['n_pos_total']}` verified (`verified == \"yes\"`) in-district event positives (`ml_models/data/events_real.csv`; `{real_res['n_partial_excluded']}` `partial` row kept in CSV but excluded from labels; Wayanad 2024 excluded as `out_of_district`).",
             f"- **Year-Based Temporal Split**: Train 2018–2022 (`n={real_res['n_train']}`, `{real_res['n_train_pos']}` pos) → Val 2023 (`n={real_res['n_val']}`, `{real_res['n_val_pos']}` pos) → Test 2024–2025 (`n={real_res['n_test']}`, `{real_res['n_test_pos']}` pos).",
             f"- **Val-Selected Real Candidate Weights**: `w_lstm = {real_res['best_w_lstm']:.2f}`, `w_xgb = {real_res['best_w_xgb']:.2f}` (informational only; `< 5` validation positives).",
             "",
@@ -778,25 +796,45 @@ def write_metrics_md(
                 )
         lines += [
             "",
-            "### Case-Study Validation (Verified Event Days vs Non-Event Monsoon Days)",
+            "### In-sample (train years 2018-2022): memorisation check, NOT validation",
             "",
-            f"Across all `n = {cs['n_all']}` monsoon sequences (`{cs['n_events']}` verified in-district event station-days):",
-            "",
-            "| Signal | Verified Event Days (Mean) | Non-Event Monsoon Days (Mean) |",
-            "|---|---|---|",
-            f"| Observed Open-Meteo 24h Rain | `{cs['rain_event_mean']:.2f} mm` | `{cs['rain_nonevent_mean']:.2f} mm` |",
-            f"| XGBoost Predicted Probability | `{cs['xgb_event_mean']:.3f}` | `{cs['xgb_nonevent_mean']:.3f}` |",
-            f"| LSTM Temporal Trend Score | `{cs['lstm_event_mean']:.3f}` | `{cs['lstm_nonevent_mean']:.3f}` |",
-            "",
-            "#### Per-Event Percentile Rank (XGBoost Predicted Probability Across All 6,624 Monsoon Days)",
-            "",
-            "| Date | Station | Observed 24h Rain | XGBoost Prob | LSTM Trend | Percentile Rank |",
-            "|---|---|---|---|---|---|",
+            "| Date | Station | Observed 24h Rain | Rain Percentile | XGBoost Prob | LSTM Trend | Prob Percentile Rank | Split | Verified |",
+            "|---|---|---|---|---|---|---|---|---|",
         ]
-        for er in cs["event_rows"]:
+        for er in cs["in_sample_rows"]:
             lines.append(
-                f"| {er['date']} | {er['location']} | {er['rain_mm']:.2f} mm | {er['xgb_prob']:.4f} | {er['lstm_prob']:.4f} | {er['percentile_rank']:.1f}% |"
+                f"| {er['date']} | {er['location']} | {er['rain_mm']:.2f} mm | {er['rain_pct_rank']:.1f}% | {er['xgb_prob']:.4f} | {er['lstm_prob']:.4f} | {er['percentile_rank']:.1f}% | {er['split']} | {er['verified']} |"
             )
+        lines += [
+            "",
+            "### Out-of-sample (2023-2025)",
+            "",
+            "| Date | Station | Observed 24h Rain | Rain Percentile | XGBoost Prob | LSTM Trend | Prob Percentile Rank | Split | Verified |",
+            "|---|---|---|---|---|---|---|---|---|",
+        ]
+        for er in cs["oos_rows"]:
+            lines.append(
+                f"| {er['date']} | {er['location']} | {er['rain_mm']:.2f} mm | {er['rain_pct_rank']:.1f}% | {er['xgb_prob']:.4f} | {er['lstm_prob']:.4f} | {er['percentile_rank']:.1f}% | {er['split']} | {er['verified']} |"
+            )
+        if len(cs["oos_rows"]) == 1:
+            oos_pct = round(cs["oos_rows"][0]["percentile_rank"])
+            suffix = "th" if 11 <= oos_pct % 100 <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(oos_pct % 10, "th")
+            verdict_line = f"{len(cs['oos_rows'])} held-out real event; model ranked it at the {oos_pct}{suffix} percentile; too few events to draw a conclusion."
+        else:
+            verdict_line = f"{len(cs['oos_rows'])} held-out real events; too few events (`< 5` positives) to draw a statistical conclusion."
+        lines += [
+            "",
+            f"**Verdict:** {verdict_line}",
+            "",
+            "### Data Limitations",
+            "",
+            (
+                f"Only `verified == \"yes\"` rows (`{real_res['n_pos_total']}` in-district positives across `{cs['n_all']}` monsoon sequences) are used as positive labels; "
+                f"`{real_res['n_partial_excluded']}` `partial` row (`2019-08-08 Ooty`) is retained in `ml_models/data/events_real.csv` for provenance but excluded from positive labels, and `Wayanad_Border` (`2024-07-30`) is excluded as `out_of_district`. "
+                "Single-point Open-Meteo grid cells may under-report localised orographic cloudburst rainfall (see observed 24h rain column above), "
+                "monitoring-station coordinates stand in for exact disaster locations, and no negative-label audit has been conducted on non-event monsoon days."
+            ),
+        ]
     else:
         lines.append("Real Open-Meteo 2018–2025 or `events_real.csv` not found; run `ml_models/fetch_open_data.py` first.")
 

@@ -62,16 +62,35 @@ def test_metrics_md_numbers_match_submission_docs():
     real_sec = metrics_text.split("## 3. Real vs Synthetic")[1]
     assert "insufficient positives" in real_sec
     assert "6848" in real_sec and "6624" in real_sec
-    rain_m = re.search(r"Observed Open-Meteo 24h Rain \| `(\d+\.\d+ mm)`", real_sec)
-    assert rain_m is not None
-    event_rain = rain_m.group(1)
+    assert "In-sample (train years 2018-2022): memorisation check, NOT validation" in real_sec
+    assert "Out-of-sample (2023-2025)" in real_sec
+    assert "Data Limitations" in real_sec
+    oos_m = re.search(
+        r"\| 2023-11-23 \| Coonoor \| (\d+\.\d+ mm) \| [^|]+ \| [^|]+ \| [^|]+ \| (\d+\.\d+%) \|",
+        real_sec,
+    )
+    assert oos_m is not None, "Could not parse Out-of-sample 2023-11-23 row in docs/metrics.md"
+    oos_rain, oos_pct = oos_m.group(1), oos_m.group(2)
+
+    viva_text = (REPO_ROOT / "docs" / "viva_qa.md").read_text(encoding="utf-8")
+    checklist_text = (REPO_ROOT / "docs" / "SUBMISSION_CHECKLIST.md").read_text(encoding="utf-8")
+    for doc_name, text in [
+        ("docs/metrics.md", metrics_text),
+        ("README.md", readme_text),
+        ("docs/mini_project_report.md", report_text),
+        ("docs/presentation_and_demo.md", slides_text),
+        ("docs/viva_qa.md", viva_text),
+        ("docs/SUBMISSION_CHECKLIST.md", checklist_text),
+    ]:
+        assert "0.662" not in text, f"Stale mixed aggregate 0.662 found in {doc_name}"
+        assert "13.60 mm" not in text, f"Stale mixed aggregate 13.60 mm found in {doc_name}"
 
     for doc_name, text in [
         ("README.md", readme_text),
         ("docs/mini_project_report.md", report_text),
         ("docs/presentation_and_demo.md", slides_text),
     ]:
-        for val in (xgb_f1, xgb_auc, logreg_f1, lstm_f1, event_rain, "88.2%", "insufficient positives", "6,624"):
+        for val in (xgb_f1, xgb_auc, logreg_f1, lstm_f1, oos_rain, oos_pct, "insufficient positives", "6,624"):
             assert val in text, f"Expected metric {val} from docs/metrics.md to appear in {doc_name}"
 
 
