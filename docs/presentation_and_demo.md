@@ -46,16 +46,16 @@
 
 ## Part 2: 3-Minute Live Demo Script
 
-- **0:00 – 0:30 | First Impression & Honesty Banners**:
-  Point out the immediate render via `baselineData.js`, the amber **`DEMO / SAMPLE DATA – not real alerts`** banner + research disclaimer at the top, and the **Model Status Footer** (`XGBOOST: loaded | LSTM: loaded | UNET: fallback`) at the bottom.
-- **0:30 – 1:15 | Interactive Map & Hotspots**:
-  Click **Coonoor Ghat** and **Kallar Basin** in the top hotspot bar. Show the blinking `CRITICAL` / `HIGH` polygons, click a cell to inspect the HUD popup (elevation, river distance, slope), and expand **Precision Map Keys**.
-- **1:15 – 2:00 | Risk Summary & Historical Archive**:
-  Open **Risk Summary** to show the distribution bar and priority table. Then open **Satellite Archive**, select **The Nilgiris Cloudburst (2009)**, and point out the corrected Cartosat-1 sensor and `illustrative` polygon note.
-- **2:00 – 2:45 | Custom AI Predictor**:
-  Open **AI Predictor**, select the *Coonoor Ghat Flash Flood* preset, note the *Client Indicative Preview*, then click **Run Backend Model (XGBoost + LSTM)**. Show the returned `source: xgboost, lstm` and `(indicative estimate)` labels on depth/surge.
-- **2:45 – 3:00 | Engineering & Close**:
-  Briefly mention `docs/metrics.md` (leakage-free `GroupKFold` + Train/Val/Test with 95% bootstrap CIs) and 23/23 backend + 3/3 frontend passing tests.
+- **0:00 – 0:30 | First Impression & Honesty Pill**:
+  Show the clean Light-theme map rendered immediately from `baselineData.js` (`docs/screenshots/round6_after_1440_light.png`). Click the top-right **`SAMPLE DATA` / `Waking server` / `LIVE`** status pill to open the **Details & Data Provenance** popover (`0.00 LSTM / 1.00 XGBoost (validation-selected, synthetic labels)`, `U-Net: disabled (no weights)`). Toggle Dark theme (`🌙`).
+- **0:30 – 1:15 | Layers, Legend & Cell Details Drawer**:
+  Expand **⚙ Layers & Legend**, click the gradient bar to show the 5 colour-blind-safe steps with icons/labels. Click any grid cell to open the right-side **DetailsDrawer** (bottom sheet on phone) showing Platt-calibrated probability, confidence tag, top 3 plain-language SHAP factors, indicative depth/time-to-surge, and `Rainfall trend (informational, not in score)`.
+- **1:15 – 2:00 | Summary, Alerts & Archive**:
+  Open **Summary** (point out indicative estimates and `AlertPanel` with `draft`/`approved`/`rejected` + `Dispatch is not enabled (prototype)`), then **Archive → Nilgiris 2009** (`illustrative` polygon note).
+- **2:00 – 2:45 | AI Simulator & Second District**:
+  Open **Simulator**, run *Coonoor Ghat Flash Flood* against `POST /api/v1/predict/custom`, point out `weights_source: "validation_selected_synthetic"` (`w_lstm: 0.0, w_xgb: 1.0`) and `calibration_applied_to: "xgboost_only"`. Switch to **Wayanad** (`1,656` precomputed cells) in the search bar.
+- **2:45 – 3:00 | Limits, Metrics & Verification**:
+  Click **How this was trained & limits** in the footer (`AboutModal`), and cite `docs/metrics.md` (`2` verified `yes` real events, `< 5` positives guard, `1` held-out event at `93.4%`), `29` backend + `10` frontend passing tests, and `0` `axe-core` violations (`docs/screenshots/README_round6.md`).
 
 ---
 
@@ -64,5 +64,5 @@
 Before presenting live, record a 3-minute MP4 fallback in case Render's free-tier container is sleeping or Wi-Fi drops:
 1. Pre-warm `https://hydramind.onrender.com/health` 5 minutes before the viva.
 2. Verify `GET /api/v1/model-status` shows `xgboost: loaded`, `xgboost_calibrated: true`, `lstm: loaded`.
-3. Record: (a) Nilgiris initial baseline + `DEMO` banner, (b) cell popup showing Platt-calibrated probability, `confidence_tag`, and top 3 TreeSHAP drivers, (c) `WindyInfoPanel` sparkline + source status pills, (d) `AI Predictor` backend run, (e) `Wayanad` `/predict` response.
+3. Record: (a) Nilgiris initial baseline + `SAMPLE DATA` status popover, (b) `DetailsDrawer` showing Platt-calibrated probability, `confidence_tag`, top 3 plain-language drivers, and informational rainfall sparkline, (c) `Simulator` backend run, (d) `Wayanad` `/predict` response.
 4. Keep local `uvicorn app.main:app --port 8000` + `npm run dev` ready as an offline backup.

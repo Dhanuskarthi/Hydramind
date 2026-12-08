@@ -1,4 +1,4 @@
-# HydraMind — 40 Viva Questions & Answers
+# HydraMind — 41 Viva Questions & Answers
 
 1. **Why combine XGBoost and LSTM instead of using a single model?**
    XGBoost handles static/spatial tabular features per grid cell (elevation, slope, river distance, soil clay/permeability), while the LSTM summarizes a 7-day temporal rainfall + soil-moisture sequence. Late fusion combines *where* is vulnerable with *when* rainfall is surging.
@@ -119,3 +119,6 @@
 
 40. **What does the one out-of-sample event show?**
     Nothing statistically: `2023-11-23 Coonoor` (`split = val`, `17.80 mm` observed Open-Meteo rain, `93.4%` percentile rank / `0.0006` probability) is a single held-out event (`n = 1 < 5`), which is too small to draw any statistical conclusion about real-world generalisation.
+
+41. **What UI and accessibility improvements did you make in the final interface pass?**
+    We replaced floating overlapping overlays with a calm single-header + collapsible left `Layers & Legend` + on-demand right `DetailsDrawer` (mobile bottom sheet) layout in `clean.css`, defaulting to Light mode with a `localStorage`-guarded Dark mode toggle. We used a 5-step colour-blind-safe palette with icons and labels, lazy-loaded heavy modals (reducing the main JS chunk from `427.95 kB` to `367.92 kB`), and resolved all `4` baseline `axe-core` issues (`0` violations remaining; `scrollWidth === innerWidth = 390` on phone).

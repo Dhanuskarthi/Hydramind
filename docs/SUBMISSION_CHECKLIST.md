@@ -12,11 +12,11 @@
 
 ## 2. 3-Minute Demo Script
 
-- **0:00 – 0:30 (Honesty & Baseline):** Show immediate `baselineData.js` render, the **`Waking server` / `DEMO / SAMPLE DATA`** banner + research-prototype disclaimer, and the bottom **Model & Provenance** footer (`U-Net: disabled (no weights)`, `Weights: 0.00 LSTM / 1.00 XGBoost (synthetic-val)`).
-- **0:30 – 1:15 (Map, TreeSHAP & Sparkline):** Click a high-risk cell to show its Platt-calibrated probability, `confidence_tag`, and plain-language **Why (Top 3 Contributing Factors)** popup. Show the top-right `WindyInfoPanel` (`Rainfall trend (informational)` + `/api/v1/history` sparkline).
-- **1:15 – 2:00 (Summary, Alerts & Archive):** Open **Summary & Alerts** (point out indicative estimates and `AlertPanel` showing `draft`/`approved`/`rejected` + **`Dispatch is not enabled (prototype)`**), then **Archive → Nilgiris 2009** (`illustrative` polygon note).
-- **2:00 – 2:45 (AI Simulator & Second District):** Open **AI Simulator**, run *Coonoor Ghat Flash Flood* against `POST /api/v1/predict/custom`, point out `weights_source: "validation_selected_synthetic"` (`w_lstm: 0.0, w_xgb: 1.0`), `calibration_applied_to: "xgboost_only"`, and `temporal_trend`. Switch to **Wayanad** (`1,656` precomputed cells) in the search bar.
-- **2:45 – 3:00 (Verification & Close):** Show `docs/metrics.md` (separating `SYNTHETIC (rule-derived proxy)` vs `REAL (Open-Meteo + events_real.csv, n real positives = 2)` with `< 5` positives guard and separate In-sample vs Out-of-sample tables), `29` passing backend tests + `7` frontend tests + `docs/screenshots/README.md`.
+- **0:00 – 0:30 (Honesty & Baseline):** Show immediate Light-mode render from `baselineData.js`, click the top-bar **`SAMPLE DATA` / `Waking server` / `LIVE`** pill to open **Details & Data Provenance** (`0.00 LSTM / 1.00 XGBoost (validation-selected, synthetic labels)`, `U-Net: disabled (no weights)`), and toggle Dark theme.
+- **0:30 – 1:15 (Layers, Legend & Details Drawer):** Expand **⚙ Layers & Legend** and click the gradient bar (5 colour-blind-safe steps with icons/labels). Click a cell to open **DetailsDrawer** showing Platt-calibrated probability, `confidence_tag`, top 3 plain-language SHAP factors, indicative depth/surge, and `Rainfall trend (informational, not in score)`.
+- **1:15 – 2:00 (Summary, Alerts & Archive):** Open **Summary** (indicative estimates + `AlertPanel` with `Dispatch is not enabled (prototype)`), then **Archive → Nilgiris 2009** (`illustrative` polygon note).
+- **2:00 – 2:45 (Simulator & Second District):** Open **Simulator**, run *Coonoor Ghat Flash Flood* against `POST /api/v1/predict/custom`, point out `weights_source: "validation_selected_synthetic"` and `calibration_applied_to: "xgboost_only"`. Switch to **Wayanad** (`1,656` precomputed cells) in search.
+- **2:45 – 3:00 (Limits, Metrics & Verification):** Open **How this was trained & limits** in the footer, cite `docs/metrics.md` (`2` verified `yes` real events, `< 5` positives guard, `1` held-out event at `93.4%`), `29` backend + `10` frontend passing tests, and `0` `axe-core` violations (`docs/screenshots/README_round6.md`).
 
 ---
 

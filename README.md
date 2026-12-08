@@ -35,10 +35,13 @@ Traditional flood models fail frontline emergency workers because:
 2. **They suffer from 6-to-12 hour processing latency**, arriving long after bridges are swept away.
 3. **They offer static probability maps** with no actionable civil defense routing or interactive scenario simulation.
 
-**HydraMind** is a research prototype for district-level flood and landslide risk mapping. By combining open-access terrain/hydrology layers (SRTM DEM, OpenStreetMap) and live weather telemetry (Open-Meteo, RainViewer) with an ensemble of **Keras LSTM** (temporal rainfall trend) + **XGBoost** (spatial terrain susceptibility) + optional **PyTorch U-Net** (satellite inundation mask, disabled when `unet.pt` is absent), HydraMind provides:
+**Headline Claim:** *A working open-data pipeline and UI; models trained on synthetic labels do not yet transfer to real events; measured gap and plan to close it.*
+
+**HydraMind** is a research prototype for district-level flood and landslide risk mapping (`Vercel` serves the React/Vite UI; `Render` serves the native Python FastAPI API). By combining open-access terrain/hydrology layers (SRTM DEM, OpenStreetMap) and live weather telemetry (Open-Meteo) with calibrated **XGBoost** (`1.00` weight), **Keras LSTM** (`0.00` weight, informational rainfall trend), and optional **PyTorch U-Net** (disabled when weights are absent), HydraMind provides:
+* **Clean, Accessible UI (`docs/screenshots/README_round6.md`)**: Light theme default + Dark theme toggle, 5-step colour-blind-safe palette with icons/labels, collapsible left layers/legend panel, right cell-details drawer (mobile bottom sheet), `0` `axe-core` accessibility violations, and lazy-loaded modals (`367.92 kB` main JS).
 * **Multi-District Grid Cache**: Precomputed `150m` adaptive vector grids for **The Nilgiris** and **Wayanad** (plus **Chennai** support; unsupported districts rejected with `400`).
-* **Calibrated & Explainable AI**: Platt-calibrated probabilities, `HIGH/MEDIUM/LOW` confidence tags, per-cell **TreeSHAP** top-3 drivers, and `/api/v1/history` SQLite sparkline.
-* **Honest Model & Source Observability**: `/api/v1/model-status`, per-source freshness pills (`Open-Meteo`, `OSM`, `DEM`), `DEMO / SAMPLE DATA` banner, and SQLite alert approve/reject + audit log.
+* **Calibrated & Explainable AI**: Platt-calibrated probabilities, `HIGH/MEDIUM/LOW` confidence tags, per-cell **TreeSHAP** plain-language drivers, and `/api/v1/history` SQLite sparkline.
+* **Honest Model & Source Observability**: `/api/v1/model-status`, single-click **Details & Data Provenance** popover (`SAMPLE DATA` / `Waking server` / `LIVE`), and SQLite alert approve/reject + audit log (`Dispatch is not enabled (prototype)`).
 
 > ⚠️ **Research Prototype Disclaimer**: Training labels in `ml_models/nilgiris_landslide_dataset.xlsx` and `xgb_training_data.csv` are synthetic/illustrative proxies rather than verified GSI/NDMA field records. Do not use this prototype for real emergency decisions; follow official IMD, NDMA, and District Administration advisories.
 

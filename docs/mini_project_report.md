@@ -156,11 +156,11 @@ All **23 backend tests** (`backend/tests/test_hydramind.py` and `test_lstm_parit
 
 ## 10. Screenshots
 
-Playwright before/after screenshots across desktop (`1440×900`), tablet (`1024×768`), and mobile (`390×844`) plus live Vercel capture are documented in `docs/screenshots/README.md`:
-1. `docs/screenshots/after_1440_waking.png` & `docs/screenshots/after_1440_live.png` — Main Nilgiris map with 3-state waking/demo/live banner, `U-Net: disabled (no weights)` & `Weights: 0.00 LSTM / 1.00 XGBoost (synthetic-val)` footer, and loading indicator.
-2. `docs/screenshots/after_1440_summary.png` — District Risk Summary modal with indicative estimates and `AlertPanel` (`Dispatch is not enabled (prototype)`).
-3. `docs/screenshots/after_1024_live.png` & `docs/screenshots/after_390_phone.png` — Responsive tablet and phone (`390×844`, `scrollWidth = 390`) layouts with zero panel overlap.
-4. `docs/screenshots/live_vercel_1440.png` — Live Vercel deployment probe (`LIVE API • last updated 19:19 IST`).
+Playwright before/after screenshots across desktop (`1440×900` light & dark), tablet (`1024×768`), and mobile (`390×844`) plus live Vercel verification are documented in `docs/screenshots/README_round6.md`:
+1. `docs/screenshots/round6_after_1440_light.png` & `docs/screenshots/round6_after_1440_dark.png` — Calm full-bleed map with one slim top bar, collapsible left layers/legend panel, theme toggle, and one-line disclaimer footer + **How this was trained & limits**.
+2. `docs/screenshots/round6_after_1440_layers_popover.png` — Expanded 5-step colour-blind-safe legend and **Details & Data Provenance** popover (`0.00 LSTM / 1.00 XGBoost`, U-Net disabled, Retry button).
+3. `docs/screenshots/round6_after_1024.png` & `docs/screenshots/round6_after_390.png` — Responsive tablet and phone (`390×844`, `scrollWidth = 390`) layouts with `0` `axe-core` violations.
+4. `docs/screenshots/live_vercel_round6_p2.png` — Live Vercel deployment probe (`0` console errors, `0` failed HTTP responses).
 
 ---
 
