@@ -1,48 +1,36 @@
-# HydraMind Live Deployment Verification (`docs/LIVE_CHECK.md`)
+# Live Deployment Verification Report
 
-**Verification Timestamp:** `2026-12-07 18:00:13 – 18:00:43 IST`  
-**Frontend URL:** `https://hydramind-enkn.vercel.app/`  
-**Backend URL:** `https://hydramind.onrender.com`
-
----
-
-## 1. Exact Checks & Observed Results
-
-| Check | Method & URL | Observed Status & Latency | Response / Notes | Result |
-|---|---|---|---|---|
-| Render Health (1st probe, awake) | `GET https://hydramind.onrender.com/health` | `HTTP 200` (`1,894.5 ms`) | `{"status":"ok","frontend_bundle":false}` | **PASS** *(see Diagnosis #1)* |
-| Render Health (2nd probe, warm) | `GET https://hydramind.onrender.com/health` | `HTTP 200` (`381.8 ms`) | `{"status":"ok","frontend_bundle":false}` | **PASS** |
-| Render Model Status | `GET https://hydramind.onrender.com/api/v1/model-status` | `HTTP 200` (`325.0 ms`) | `{"xgboost":"loaded","xgboost_calibrated":true,"lstm":"loaded","unet":"fallback","model_dir":"/opt/render/project/src/backend/models"}` | **PASS** |
-| Render Risk Map (uncached) | `GET https://hydramind.onrender.com/api/v1/risk-map/Nilgiris` | `HTTP 200` (`22,340.7 ms`) | GeoJSON `FeatureCollection` returned | **PASS** |
-| Render Full Predict (1st) | `POST https://hydramind.onrender.com/api/v1/predict?district_name=Nilgiris` | `HTTP 200` (`2,786.6 ms`) | `The Nilgiris` payload, `weights_source: "validation_selected"` | **PASS** |
-| Render Full Predict (2nd warm) | `POST https://hydramind.onrender.com/api/v1/predict?district_name=Nilgiris` | `HTTP 200` (`2,036.6 ms`) | Warm cache/grid response | **PASS** |
-| Vercel Frontend HTML | `GET https://hydramind-enkn.vercel.app/` | `HTTP 200` (`523.5 ms`) | `<title>` present, Vite bundle served | **PASS** |
-| Vercel `/api/*` Rewrite Proxy | `GET https://hydramind-enkn.vercel.app/api/v1/model-status` | `HTTP 200` (`630.8 ms`) | Proxies cleanly to Render (`xgboost: loaded, lstm: loaded`) | **PASS** |
-| Render Direct CORS Preflight | `OPTIONS https://hydramind.onrender.com/api/v1/predict` (`Origin: https://hydramind-enkn.vercel.app`) | `HTTP 400` (`ACAO: None`) | Blocked because `ALLOWED_ORIGINS` on Render defaults to localhost only | **WARN** *(see Diagnosis #2)* |
-
-### Browser Verification Note
-- Automated headless Chrome DevTools (`chrome://inspect/#remote-debugging`) was not enabled in this environment (`ENOENT DevToolsActivePort`), so automated DOM/console timing could not attach.
-- Visual verification from the live `https://hydramind-enkn.vercel.app/` session confirms the map renders immediately with `baselineData.js` (`DEMO / SAMPLE DATA` + `Server waking up...` when Render is sleeping), and transitions to `LIVE API • ... IST` with `XGBOOST: loaded | LSTM: loaded | UNET: fallback` once Render responds.
+- **Check timestamp:** `2026-12-08 19:16–19:20 IST`
+- **Production Frontend (Vercel):** `https://hydramind-enkn.vercel.app/`
+- **Production Backend (Render):** `https://hydramind.onrender.com`
+- **Deployment Architecture Status:** Render is currently running as a **native Python web service** (`frontend_bundle: false`, `model_dir: "/opt/render/project/src/backend/models"`), not the root `Dockerfile` (`frontend_bundle: true` applies only if Render Runtime is switched to Docker). Vercel serves the static React/Vite frontend and rewrites `/api/*` to Render.
 
 ---
 
-## 2. Diagnoses & Recommended Fixes
+## 1. Render Backend Probes (`https://hydramind.onrender.com`)
 
-1. **`frontend_bundle: false` on Render (`/health`):**
-   - `model_dir` is `/opt/render/project/src/backend/models`, indicating Render is currently running as a native Python service rather than the root multi-stage [`Dockerfile`](../Dockerfile).
-   - **Impact:** None for Vercel (`https://hydramind-enkn.vercel.app/`), which serves the frontend and proxies `/api/*` to Render. If you also want `https://hydramind.onrender.com/` to serve the UI directly, switch Render **Runtime** to `Docker` per [`docs/DEPLOY_RENDER.md`](DEPLOY_RENDER.md).
-2. **Direct Cross-Origin CORS (`HTTP 400` for `Origin: https://hydramind-enkn.vercel.app`):**
-   - **Impact:** None while using Vercel's same-origin `/api/*` rewrite (`vercel.json`). However, if `VITE_API_URL` is ever pointed directly at `https://hydramind.onrender.com` (e.g. if Vercel proxy times out on >25s cold starts), browsers will block the request unless `ALLOWED_ORIGINS` on Render includes `https://hydramind-enkn.vercel.app`.
-   - **Proposed fix (Phase 2):** Add `https://hydramind-enkn.vercel.app` to Render `ALLOWED_ORIGINS` (and/or default `ALLOWED_ORIGINS` in `backend/app/config.py`).
+| Endpoint | Condition | Latency | HTTP | Observed Response / Headers |
+|---|---|---:|---:|---|
+| `GET /health` | Cold start (after idle sleep) | `48.52 s` | `200` | `{"status":"ok","frontend_bundle":false,"storage_mode":"ephemeral"}` |
+| `GET /health` | Warm | `639 ms` | `200` | `{"status":"ok","frontend_bundle":false,"storage_mode":"ephemeral"}` |
+| `GET /api/v1/model-status` | Warm | — | `200` | `{"xgboost":"loaded","xgboost_calibrated":true,"lstm":"loaded","unet":"fallback","model_dir":"/opt/render/project/src/backend/models"}` |
+| `POST /api/v1/predict?district_name=Nilgiris` | First uncached call | `> 30.5 s` (timed out at 30 s client limit) | — | Timed out during cold uncached grid/telemetry fetch |
+| `POST /api/v1/predict?district_name=Nilgiris` (`Origin: https://hydramind-enkn.vercel.app`) | Warm cached call | `5.14 s` | `200` | `2,171,426` bytes; `Access-Control-Allow-Origin: https://hydramind-enkn.vercel.app` |
+
+### CORS & Persistence Notes
+- `backend/app/config.py` defaults `ALLOWED_ORIGINS` to `https://hydramind-enkn.vercel.app,https://hydramind.onrender.com`, and `backend/app/main.py` strips entries and excludes `"*"`.
+- Live `/predict` confirmed `Access-Control-Allow-Origin: https://hydramind-enkn.vercel.app`.
+- `/health` confirmed `storage_mode: "ephemeral"` — SQLite prediction history and drafted alerts reset on Render redeploy/restart (documented free-tier trade-off).
 
 ---
 
-## 3. Final Pre-Submission Pass (`2026-12-07 20:48:44 – 20:48:45 IST`)
+## 2. Vercel Frontend & Proxy Probes (`https://hydramind-enkn.vercel.app/`)
 
-```text
-[2026-12-07 20:48:44 IST] Render /health -> HTTP 200 (830.3 ms) | {"status":"ok","frontend_bundle":false}
-[2026-12-07 20:48:44 IST] Render /api/v1/model-status -> HTTP 200 (106.7 ms) | {"xgboost":"loaded","xgboost_calibrated":true,"lstm":"loaded","unet":"fallback","model_dir":"/opt/render/project/src/backend/models"}
-[2026-12-07 20:48:45 IST] Vercel / -> HTTP 200 (824.0 ms) | <!doctype html> <html lang="en"> ...
-[2026-12-07 20:48:45 IST] Vercel proxy /api/v1/model-status -> HTTP 200 (345.4 ms) | {"xgboost":"loaded","xgboost_calibrated":true,"lstm":"loaded","unet":"fallback","model_dir":"/opt/render/project/src/backend/models"}
-```
-*(Note: `storage_mode: "ephemeral"` in `/health` and default `ALLOWED_ORIGINS` will take effect on Render as soon as local commits `f66e3b9`+ are pushed.)*
+| Check | Latency / Status | Observed Result |
+|---|---|---|
+| `GET /` | `200` (`785` bytes HTML) | App shell loads immediately |
+| `GET /api/v1/model-status` (via Vercel rewrite) | `200` | `{"xgboost":"loaded","xgboost_calibrated":true,"lstm":"loaded","unet":"fallback","model_dir":"/opt/render/project/src/backend/models"}` |
+| Headless Edge (`1440×900`, [`live_vercel_1440.png`](./screenshots/live_vercel_1440.png)) | Rendered | Banner: `LIVE API • last updated 19:19 IST` + `Research prototype. Not an official warning system. Follow IMD/NDMA/district administration alerts.` |
+| Browser console check | 2 errors | Two `404` resource responses logged in console during page load (e.g. missing favicon/optional asset) |
+
+> **Deployment sync note:** At verification time (`19:19 IST`), local Round 5 commits (`21e62b3`, `f3bb12a`, `a1939aa`) had not yet been pushed to `origin/main`, so the live Vercel screenshot reflects the prior deployed UI (`EOC` header) while local Phase 3 screenshots (`docs/screenshots/after_*.png`) verify the updated Round 5 UI.
