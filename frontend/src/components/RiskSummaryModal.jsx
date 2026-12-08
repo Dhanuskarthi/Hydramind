@@ -1,12 +1,19 @@
 import React from "react";
+import AlertPanel from "./AlertPanel.jsx";
 
-export default function RiskSummaryModal({ isOpen, onClose, riskData, district = "The Nilgiris" }) {
+export default function RiskSummaryModal({
+  isOpen,
+  onClose,
+  riskData,
+  district = "The Nilgiris",
+  isDemoData = false,
+  alerts: propAlerts = [],
+}) {
   if (!isOpen) return null;
 
   const severity = riskData?.severity || {};
-  const affected = riskData?.affected_areas || {};
   const priorities = riskData?.rescue_priorities || [];
-  const alerts = riskData?.alerts || [];
+  const alerts = propAlerts.length > 0 ? propAlerts : riskData?.alerts || [];
 
   const scorePct = Math.round((severity.severity_score || 0.82) * 100);
   const alertLevel = severity.alert_level || "CRITICAL_DANGER";
@@ -17,10 +24,12 @@ export default function RiskSummaryModal({ isOpen, onClose, riskData, district =
         {/* Modal Header */}
         <div className="summary-header">
           <div className="summary-header-left">
-            <span className="summary-badge">DISTRICT DISASTER INTELLIGENCE</span>
-            <h2>{district} — Comprehensive Flood & Landslide Risk Summary</h2>
+            <span className="summary-badge">RESEARCH PROTOTYPE SUMMARY</span>
+            <h2>{district} — Flood &amp; Landslide Risk Summary</h2>
             <p className="summary-timestamp">
-              Live AI Multi-Model Synthesis (LSTM + XGBoost + Sentinel SAR) • Updated Just Now
+              {isDemoData
+                ? "Sample Baseline Data (Demo Mode — backend waking or offline)"
+                : "XGBoost Geospatial + Open-Meteo Synthesis (U-Net disabled; LSTM weight 0.00)"}
             </p>
           </div>
           <button className="summary-close-btn" onClick={onClose} aria-label="Close Summary">✕</button>
@@ -64,19 +73,19 @@ export default function RiskSummaryModal({ isOpen, onClose, riskData, district =
           <div className="summary-card">
             <div className="card-icon">👥</div>
             <div className="card-data">
-              <span className="card-value">78,400</span>
-              <span className="card-label">Vulnerable Citizens</span>
+              <span className="card-value">~78,400</span>
+              <span className="card-label">Population in Zone</span>
             </div>
-            <div className="card-sub text-warning">Across 4 critical valleys</div>
+            <div className="card-sub text-warning">Indicative district estimate</div>
           </div>
 
           <div className="summary-card">
             <div className="card-icon">🏕️</div>
             <div className="card-data">
               <span className="card-value">14 Centers</span>
-              <span className="card-label">Designated Safe Shelters</span>
+              <span className="card-label">Reference Shelters</span>
             </div>
-            <div className="card-sub text-success">3,800 Bed Capacity Active</div>
+            <div className="card-sub text-success">Indicative capacity (~3,800 beds)</div>
           </div>
         </div>
 
@@ -169,10 +178,13 @@ export default function RiskSummaryModal({ isOpen, onClose, riskData, district =
           </div>
         </div>
 
+        {/* Alert Queue Section */}
+        <AlertPanel alerts={alerts} />
+
         {/* Modal Footer */}
         <div className="summary-footer">
           <span className="footer-note">
-            HydraMind AI Decision Engine v1.0 • Fusing IMD/Open-Meteo Radar with Sentinel-1 SAR & Cartosat-1 DEM
+            Research prototype, not an official warning system • Weights: 0.00 LSTM / 1.00 XGBoost (synthetic-val) • U-Net disabled
           </span>
           <button className="summary-action-btn" onClick={onClose}>
             Return to Live Map

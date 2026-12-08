@@ -23,6 +23,7 @@ import WindyLayersPanel from "./WindyLayersPanel.jsx";
 import WindyPicker from "./WindyPicker.jsx";
 import LiveEvacuationPanel from "./LiveEvacuationPanel.jsx";
 import { fetchModelStatus } from "../services/api.js";
+import { getBannerState } from "../utils/uiHelpers.js";
 
 function MapController({ center, zoom, mapRef, setMapZoom }) {
   const map = useMap();
@@ -71,6 +72,10 @@ export default function MapView({
   zoom = 11,
   riskData,
   isDemoData = true,
+  backendOffline = false,
+  onRetry,
+  unsupportedNotice = null,
+  onDismissUnsupported,
   wakeElapsedSec = 0,
   lastUpdated = null,
   district = "Nilgiris",
@@ -145,20 +150,20 @@ export default function MapView({
         {/* Brand & Status */}
         <div className="header-brand-group">
           <div className="brand-logo">
-            <span className="brand-icon">🌊</span>
+            <span className="brand-icon" aria-hidden="true">🌊</span>
             <div className="brand-text-col">
-              <span className="brand-title">HYDRAMIND <span className="brand-tag">EOC</span></span>
-              <span className="brand-sub">DISASTER RISK MAPPING & AI EARLY WARNING</span>
+              <span className="brand-title">HYDRAMIND <span className="brand-tag">PROTOTYPE</span></span>
+              <span className="brand-sub">RESEARCH FLOOD &amp; LANDSLIDE RISK MAP</span>
             </div>
           </div>
-          <div className="live-status-pill">
-            <span className="status-ping-dot"></span>
-            <span className="status-text">RADAR ACTIVE: <strong>{district.toUpperCase()}</strong></span>
+          <div className="live-status-pill" aria-label={`Active district ${district}`}>
+            <span className="status-ping-dot" aria-hidden="true"></span>
+            <span className="status-text">AREA: <strong>{district.toUpperCase()}</strong></span>
           </div>
         </div>
 
         {/* Primary Navigation Actions */}
-        <nav className="header-nav-bar">
+        <nav className="header-nav-bar" aria-label="Primary views">
           <button
             className={`nav-tab-btn ${!riskSummaryOpen && !predictorOpen && !satModalOpen ? "active" : ""}`}
             onClick={() => {
@@ -167,92 +172,93 @@ export default function MapView({
               setSatModalOpen(false);
             }}
           >
-            <span className="tab-icon">🗺️</span>
-            <span>Live Risk Map</span>
+            <span className="tab-icon" aria-hidden="true">🗺️</span>
+            <span>Risk Map</span>
           </button>
 
           <button
             className={`nav-tab-btn highlight-tab ${riskSummaryOpen ? "active" : ""}`}
             onClick={() => setRiskSummaryOpen(true)}
-            title="Open comprehensive district flood risk analysis & statistics"
+            title="Open district flood risk summary & draft alerts"
           >
-            <span className="tab-icon">📊</span>
-            <span>Risk Summary</span>
-            <span className="tab-counter-badge">{criticalCount} Hotspots</span>
+            <span className="tab-icon" aria-hidden="true">📊</span>
+            <span>Summary &amp; Alerts</span>
+            {alerts.length > 0 && <span className="tab-counter-badge">{alerts.length} Drafts</span>}
           </button>
 
           <button
             className={`nav-tab-btn ai-tab ${predictorOpen ? "active" : ""}`}
             onClick={() => setPredictorOpen(true)}
-            title="Simulate custom rainfall, slope & soil parameters to predict risk"
+            title="Simulate custom rainfall, slope & soil parameters"
           >
-            <span className="tab-icon">🧠</span>
-            <span>AI Predictor</span>
-            <span className="tab-new-pill">Interactive</span>
+            <span className="tab-icon" aria-hidden="true">🧠</span>
+            <span>AI Simulator</span>
           </button>
 
           <button
             className={`nav-tab-btn ${satModalOpen ? "active" : ""}`}
             onClick={() => setSatModalOpen(true)}
-            title="View India historical satellite radar flood imagery"
+            title="View historical flood & landslide case studies"
           >
-            <span className="tab-icon">🛰️</span>
-            <span>Satellite Archive</span>
+            <span className="tab-icon" aria-hidden="true">🛰️</span>
+            <span>Archive</span>
           </button>
 
           <button
             className="nav-tab-btn"
             onClick={() => setLayersPanelOpen((prev) => !prev)}
             title="Toggle terrain, infrastructure and hydrology layers"
+            aria-expanded={layersPanelOpen}
           >
-            <span className="tab-icon">⚙️</span>
+            <span className="tab-icon" aria-hidden="true">⚙️</span>
             <span>Layers</span>
           </button>
         </nav>
-
-        {/* Mode Toggle (Live vs Simulation) */}
-        <div className="header-mode-toggle">
-          <button
-            className={`mode-btn ${mode === "realtime" ? "active" : ""}`}
-            onClick={() => setMode("realtime")}
-          >
-            <span className="dot realtime-dot"></span> Live EOC
-          </button>
-          <button
-            className={`mode-btn ${mode === "simulation" ? "active" : ""}`}
-            onClick={() => setMode("simulation")}
-          >
-            <span className="dot sim-dot"></span> Simulation
-          </button>
-        </div>
       </header>
 
-      {/* ── Persistent Safety Disclaimer & Demo/Data-Age Banner ── */}
-      <div className={`safety-status-banner ${isDemoData ? "is-demo" : "is-live"}`}>
-        {loading && isDemoData && (
-          <span className="safety-badge-waking">
-            ⏳ Backend waking up (~30–60 s){wakeElapsedSec > 0 ? ` • ${wakeElapsedSec}s` : ""}
-          </span>
-        )}
-        {isDemoData ? (
-          <span className="safety-badge-demo">DEMO / SAMPLE DATA – not real alerts</span>
-        ) : (
-          <span className="safety-badge-live">
-            LIVE API • last updated{" "}
-            {lastUpdated
-              ? new Date(lastUpdated).toLocaleTimeString("en-IN", {
-                  timeZone: "Asia/Kolkata",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  hour12: false,
-                }) + " IST"
-              : "just now"}
-          </span>
-        )}
-        <span className="safety-disclaimer-text">
-          Research prototype. Not an official warning system. Follow IMD/NDMA/district administration alerts.
-        </span>
-      </div>
+      {/* ── Persistent 3-State Safety Disclaimer & Data-State Banner ── */}
+      {(() => {
+        const banner = getBannerState({
+          loading,
+          isDemoData,
+          backendOffline,
+          wakeElapsedSec,
+          lastUpdated,
+        });
+        return (
+          <div className={`safety-status-banner is-${banner.mode}`} role="status" aria-live="polite">
+            <span className={banner.mode === "live" ? "safety-badge-live" : "safety-badge-waking"}>
+              {banner.badge}
+            </span>
+            <span className={banner.mode === "live" ? "safety-detail-pill" : "safety-badge-demo"}>
+              {banner.statusTag}
+            </span>
+            {banner.detail && <span className="safety-detail-pill">{banner.detail}</span>}
+            {banner.showRetry && onRetry && (
+              <button type="button" className="safety-retry-btn" onClick={onRetry}>
+                Retry Live API
+              </button>
+            )}
+            <span className="safety-disclaimer-text">{banner.disclaimer}</span>
+          </div>
+        );
+      })()}
+
+      {loading && (
+        <div className="map-loading-skeleton" role="status" aria-live="polite">
+          <span className="skeleton-pulse-bar" />
+          <span>Updating {district} terrain grid…</span>
+        </div>
+      )}
+
+      {unsupportedNotice && (
+        <div className="unsupported-district-banner" role="alert">
+          <span>{unsupportedNotice}</span>
+          {onDismissUnsupported && (
+            <button type="button" onClick={onDismissUnsupported} aria-label="Dismiss notice">✕</button>
+          )}
+        </div>
+      )}
 
       {/* ── Search Bar (Top Left below Header) ── */}
       <WindySearch
@@ -306,7 +312,7 @@ export default function MapView({
             <button className="w-layers-close" onClick={() => setShowAiInfo(false)}>✕</button>
           </div>
           <p style={{ margin: "8px 0", fontSize: "12px", color: "#cbd5e1" }}>
-            Real-time ensemble of <strong>LSTM Time-Series</strong> (35% rainfall trends) + <strong>XGBoost Geospatial Classifier</strong> (65% 150m grid terrain & soil susceptibility) + <strong>U-Net Segmentation</strong> (Sentinel-1 SAR inundation).
+            Active production weights: <strong>XGBoost Geospatial Classifier (100% weight)</strong> on 150m terrain &amp; rainfall features. <strong>LSTM Time-Series</strong> (0.00 weight, shown as informational trend). <strong>U-Net SAR</strong> is currently disabled (no pre-trained Sentinel-1 weights bundled).
           </p>
           <div style={{ fontSize: "11px", color: "#94a3b8" }}>
             Active Forecast Model: <strong>{activeModel.toUpperCase()}</strong> | Territory: <strong>{district}</strong>
@@ -341,9 +347,9 @@ export default function MapView({
       </div>
 
       {/* ── Honest Model & Source Freshness Footer ── */}
-      <div className="model-status-footer" title="Live backend model & data source status">
+      <div className="model-status-footer" title="Live backend model & provenance status">
         <span className="ms-title">Models:</span>
-        {["xgboost", "lstm", "unet"].map((key) => {
+        {["xgboost", "lstm"].map((key) => {
           const st = modelStatus?.[key] || "checking";
           const cls = st === "loaded" ? "ms-loaded" : st === "fallback" ? "ms-fallback" : "ms-offline";
           return (
@@ -352,20 +358,16 @@ export default function MapView({
             </span>
           );
         })}
-        {riskData?.pipeline_metadata?.data_quality?.sources && (
-          <>
-            <span className="ms-title" style={{ marginLeft: 8 }}>Sources:</span>
-            {Object.entries(riskData.pipeline_metadata.data_quality.sources).map(([srcKey, srcVal]) => {
-              const st = srcVal?.status || "unknown";
-              const cls = st === "live" || st === "cached_or_live" ? "ms-loaded" : st === "fallback" ? "ms-fallback" : "ms-offline";
-              return (
-                <span key={srcKey} className={`ms-pill ${cls}`} title={`Fetched: ${srcVal?.fetched_at || "n/a"}`}>
-                  {srcKey.replace("_", "-")}: {st}
-                </span>
-              );
-            })}
-          </>
-        )}
+        <span
+          className="ms-pill ms-disabled"
+          title="Optional Sentinel-1 SAR U-Net segmentation module is disabled because pre-trained weights are not bundled."
+        >
+          U-Net: disabled (no weights)
+        </span>
+        <span className="ms-pill ms-provenance" title="Ensemble weights selected on synthetic validation split; see docs/metrics.md">
+          Weights: 0.00 LSTM / 1.00 XGBoost (synthetic-val)
+        </span>
+        <span className="ms-disclaimer-mini">Research prototype</span>
       </div>
 
       {/* ── Historical Satellite Archive Modal ── */}
@@ -381,6 +383,8 @@ export default function MapView({
         onClose={() => setRiskSummaryOpen(false)}
         riskData={riskData}
         district={district}
+        isDemoData={isDemoData}
+        alerts={alerts}
       />
 
       {/* ── Interactive Input-Based AI Predictor Modal ── */}

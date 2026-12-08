@@ -6,6 +6,7 @@ import {
   NILGIRIS_BASELINE_ALERTS,
   NILGIRIS_BASELINE_VILLAGES,
 } from "./services/baselineData.js";
+import { getUnsupportedDistrictMessage } from "./utils/uiHelpers.js";
 
 const DEFAULT_DISTRICT = "Nilgiris";
 const REFRESH_MS = 10 * 60 * 1000; // Background refresh runs server-side; client polls every 10 min
@@ -41,6 +42,8 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [wakeElapsedSec, setWakeElapsedSec] = useState(0);
   const [error, setError] = useState(null);
+  const [backendOffline, setBackendOffline] = useState(false);
+  const [unsupportedNotice, setUnsupportedNotice] = useState(null);
   const [activeHistoricalEvent, setActiveHistoricalEvent] = useState(null);
   const requestSeqRef = useRef(0);
 
@@ -48,6 +51,7 @@ export default function App() {
     const reqId = ++requestSeqRef.current;
     setLoading(true);
     setError(null);
+    setUnsupportedNotice(getUnsupportedDistrictMessage(d));
     try {
       const [risk, alertList, villageData] = await Promise.all([
         fetchRiskMap(d),
@@ -55,10 +59,14 @@ export default function App() {
         fetchVillages(d),
       ]);
       if (reqId !== requestSeqRef.current) return;
-      if (risk && risk.risk_map && risk.risk_map.features && risk.risk_map.features.length > 0) {
+      if (risk && !risk.is_offline_fallback && risk.risk_map && risk.risk_map.features && risk.risk_map.features.length > 0) {
         setRiskData(risk);
         setIsDemoData(false);
+        setBackendOffline(false);
         setLastUpdated(risk?.pipeline_metadata?.timestamp || new Date().toISOString());
+      } else if (risk?.is_offline_fallback) {
+        setBackendOffline(true);
+        setIsDemoData(true);
       }
       if (Array.isArray(alertList) && alertList.length > 0) {
         setAlerts(alertList);
@@ -172,6 +180,13 @@ export default function App() {
       <MapView
         riskData={riskData}
         isDemoData={isDemoData}
+        backendOffline={backendOffline}
+        onRetry={() => {
+          wakeBackend();
+          loadAll(district);
+        }}
+        unsupportedNotice={unsupportedNotice}
+        onDismissUnsupported={() => setUnsupportedNotice(null)}
         wakeElapsedSec={wakeElapsedSec}
         lastUpdated={lastUpdated}
         center={[coords.lat, coords.lon]}

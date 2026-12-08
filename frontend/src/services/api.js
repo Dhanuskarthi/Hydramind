@@ -29,6 +29,7 @@ export async function fetchRiskMap(district) {
     console.warn("Backend warming up or offline, returning graceful fallback:", err.message);
     return {
       district: district,
+      is_offline_fallback: true,
       risk_map: { type: "FeatureCollection", features: [] },
       severity: { severity_score: 0.35, alert_level: "MONITORING" },
       affected_areas: { villages_at_risk: [], infrastructure: {} },

@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { GeoJSON, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
+import { formatFeatureName } from "../utils/uiHelpers.js";
 
 const RISK_COLORS = {
   MINIMAL: "#10b981",
@@ -42,12 +43,12 @@ function onEachFeature(feature, layer) {
   const drivers = Array.isArray(p.top_drivers) ? p.top_drivers.slice(0, 3) : [];
   const driversHtml = drivers.length
     ? `<div class="hud-shap-box" style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.12);font-size:11px;">
-        <div style="color:#93c5fd;font-weight:600;margin-bottom:3px;">Why (Top 3 TreeSHAP Drivers):</div>
+        <div style="color:#93c5fd;font-weight:600;margin-bottom:3px;">Why (Top 3 Contributing Factors):</div>
         ${drivers
           .map(
             (d) =>
               `<div style="display:flex;justify-content:space-between;gap:8px;">
-                <span>${d.feature} (${d.value})</span>
+                <span>${formatFeatureName(d.feature)} (${d.value})</span>
                 <strong style="color:${d.shap >= 0 ? "#f87171" : "#34d399"}">${d.shap >= 0 ? "+" : ""}${d.shap}</strong>
               </div>`
           )
@@ -177,15 +178,15 @@ export default function RiskHeatmap({ data }) {
         >
           <Popup className="hud-leaflet-popup">
             <div className="hud-risk-popup">
-              <div class="hud-popup-header hud-danger-header">
-                <span class="hud-pulse-dot pulse-red"></span>
-                <strong class="hud-level">CRITICAL DANGER ZONE</strong>
-                <span class="hud-score-badge">{b.score}%</span>
+              <div className="hud-popup-header hud-danger-header">
+                <span className="hud-pulse-dot pulse-red"></span>
+                <strong className="hud-level">CRITICAL DANGER ZONE</strong>
+                <span className="hud-score-badge">{b.score}%</span>
               </div>
-              <div class="hud-popup-body">
-                <p><strong>{b.label}</strong> is actively pulsing as an extreme flood & landslide hazard area.</p>
-                <div class="hud-warning-alert">
-                  🚨 Immediate evacuation recommended to designated relief shelters.
+              <div className="hud-popup-body">
+                <p><strong>{b.label}</strong> is flagged as a high flood &amp; landslide hazard cell (indicative model estimate).</p>
+                <div className="hud-warning-alert">
+                  Research prototype alert — verify with official IMD/NDMA bulletins.
                 </div>
               </div>
             </div>
