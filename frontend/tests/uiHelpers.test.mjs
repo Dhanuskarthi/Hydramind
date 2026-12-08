@@ -1,26 +1,32 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  RISK_PALETTE,
   TEMPORAL_TREND_LABEL,
   formatFeatureName,
   getBannerState,
+  getInitialTheme,
+  getRiskStep,
   getUnsupportedDistrictMessage,
   isSupportedDistrict,
+  saveTheme,
 } from "../src/utils/uiHelpers.js";
 import { fetchRiskMap } from "../src/services/api.js";
 
-test("getBannerState covers waking, offline, and live states with disclaimer", () => {
+test("getBannerState covers waking, sample, and live states with disclaimer", () => {
   const waking = getBannerState({ loading: true, isDemoData: true, backendOffline: false, wakeElapsedSec: 12 });
   assert.equal(waking.mode, "waking");
+  assert.match(waking.pillText, /Waking server 12s/);
   assert.match(waking.badge, /Live data is still loading - server is waking up.*12s/);
   assert.equal(waking.showRetry, true);
-  assert.match(waking.statusTag, /DEMO \/ SAMPLE DATA/);
-  assert.match(waking.disclaimer, /Research prototype, not an official warning system/);
+  assert.equal(waking.statusTag, "SAMPLE DATA");
+  assert.match(waking.disclaimer, /Research prototype\. Not an official warning system/);
 
-  const offline = getBannerState({ loading: false, isDemoData: true, backendOffline: true });
-  assert.equal(offline.mode, "offline");
-  assert.equal(offline.showRetry, true);
-  assert.match(offline.badge, /Live data is still loading - server is waking up/);
+  const sample = getBannerState({ loading: false, isDemoData: true, backendOffline: true });
+  assert.equal(sample.mode, "sample");
+  assert.equal(sample.pillText, "SAMPLE DATA");
+  assert.equal(sample.statusTag, "SAMPLE DATA");
+  assert.equal(sample.showRetry, true);
 
   const live = getBannerState({
     loading: false,
@@ -30,12 +36,36 @@ test("getBannerState covers waking, offline, and live states with disclaimer", (
   });
   assert.equal(live.mode, "live");
   assert.equal(live.showRetry, false);
-  assert.match(live.statusTag, /IST/);
+  assert.match(live.pillText, /^LIVE • .*IST$/);
   assert.match(live.detail, /0\.00 LSTM \/ 1\.00 XGBoost \(synthetic-val\)/);
 });
 
+test("RISK_PALETTE provides 5 colour-blind-safe steps with icons and labels", () => {
+  assert.equal(RISK_PALETTE.length, 5);
+  assert.equal(getRiskStep(0.1).label, "Low");
+  assert.equal(getRiskStep(0.9).label, "Critical");
+  assert.ok(getRiskStep(0.9).icon);
+});
+
+test("theme persistence guards localStorage errors safely", () => {
+  assert.equal(getInitialTheme(), "light");
+  const prevWindow = globalThis.window;
+  try {
+    globalThis.window = {
+      localStorage: {
+        getItem() { throw new Error("blocked"); },
+        setItem() { throw new Error("blocked"); },
+      },
+    };
+    assert.equal(getInitialTheme(), "light");
+    assert.doesNotThrow(() => saveTheme("dark"));
+  } finally {
+    globalThis.window = prevWindow;
+  }
+});
+
 test("TEMPORAL_TREND_LABEL marks LSTM output as informational", () => {
-  assert.equal(TEMPORAL_TREND_LABEL, "Rainfall trend (informational)");
+  assert.equal(TEMPORAL_TREND_LABEL, "Rainfall trend (informational, not in score)");
 });
 
 test("unsupported district returns honest notice while supported districts return null", () => {

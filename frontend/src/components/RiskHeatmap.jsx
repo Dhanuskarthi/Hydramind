@@ -1,35 +1,21 @@
 import React, { useMemo } from "react";
 import { GeoJSON, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
-import { formatFeatureName } from "../utils/uiHelpers.js";
-
-const RISK_COLORS = {
-  MINIMAL: "#10b981",
-  LOW: "#84cc16",
-  MEDIUM: "#eab308",
-  HIGH: "#f97316",
-  CRITICAL: "#ef4444",
-};
+import { formatFeatureName, getRiskStep } from "../utils/uiHelpers.js";
 
 function style(feature) {
   const p = feature.properties || {};
-  const level = p.risk_level || (p.risk_score >= 0.85 ? "CRITICAL" : p.risk_score >= 0.65 ? "HIGH" : p.risk_score >= 0.45 ? "MEDIUM" : p.risk_score >= 0.25 ? "LOW" : "MINIMAL");
-  const isCritical = level === "CRITICAL";
-  const isHigh = level === "HIGH";
-
-  let className = "risk-cell-normal";
-  if (isCritical) {
-    className = "risk-cell-blinking-critical danger-pulse-cell";
-  } else if (isHigh) {
-    className = "risk-cell-blinking-high";
-  }
+  const score = p.risk_score ?? p.flood_probability ?? 0;
+  const step = getRiskStep(score);
+  const isCritical = step.key === "CRITICAL";
+  const isHigh = step.key === "HIGH";
 
   return {
-    fillColor: RISK_COLORS[level] || "#999",
-    weight: isCritical ? 2.5 : isHigh ? 1.8 : 0.8,
-    color: isCritical ? "#ff0033" : isHigh ? "#ea580c" : "#475569",
-    fillOpacity: isCritical ? 0.78 : isHigh ? 0.68 : 0.50,
-    className: className,
+    fillColor: step.hex,
+    weight: isCritical ? 2 : isHigh ? 1.5 : 0.6,
+    color: isCritical ? "#991b1b" : isHigh ? "#9a3412" : "#475569",
+    fillOpacity: isCritical ? 0.65 : isHigh ? 0.55 : 0.42,
+    className: isCritical ? "risk-cell-blinking-critical" : isHigh ? "risk-cell-blinking-high" : "risk-cell-normal",
   };
 }
 
@@ -116,8 +102,17 @@ const createDangerBeaconIcon = (label) =>
     iconAnchor: [20, 20],
   });
 
-export default function RiskHeatmap({ data }) {
+export default function RiskHeatmap({ data, onSelectCell }) {
   if (!data || !data.features || data.features.length === 0) return null;
+
+  const handleFeature = (feature, layer) => {
+    onEachFeature(feature, layer);
+    if (onSelectCell) {
+      layer.on("click", () => {
+        onSelectCell(feature.properties || {});
+      });
+    }
+  };
 
   // Extract key critical hotspot centroids to place prominent pulsing hazard beacons
   const dangerBeacons = useMemo(() => {
@@ -167,7 +162,7 @@ export default function RiskHeatmap({ data }) {
       <GeoJSON
         data={data}
         style={style}
-        onEachFeature={onEachFeature}
+        onEachFeature={handleFeature}
         key={geoKey}
       />
       {dangerBeacons.map((b) => (
