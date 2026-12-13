@@ -5,7 +5,7 @@
 **Adaptive Vector Grid • Dual-Stream Ensemble (Keras LSTM + XGBoost) • FastAPI + React/Leaflet**
 
 [![Render Deployment](https://img.shields.io/badge/Render-Deployed%20Live-46E3B7?style=for-the-badge&logo=render&logoColor=white)](https://hydramind.onrender.com)
-[![Vercel Deployment](https://img.shields.io/badge/Vercel-Ready%20to%20Deploy-black?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com)
+[![Vercel Live App](https://img.shields.io/badge/Vercel-Deployed%20Live-black?style=for-the-badge&logo=vercel&logoColor=white)](https://hydramind-enkn.vercel.app)
 [![Python Version](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111.0-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
@@ -138,7 +138,7 @@ flowchart TD
     end
 
     subgraph OUTPUT["5. Command Delivery"]
-        E1["HydraMind EOC Web Command Center\n(React 18 + Leaflet + Vite)"]
+        E1["HydraMind Web Dashboard\n(React 18 + Leaflet + Vite)"]
         E2["Citizen Mobile Dispatch API\n(FastAPI GeoJSON REST Endpoints)"]
     end
 

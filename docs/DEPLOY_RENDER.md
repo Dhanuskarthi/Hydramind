@@ -28,7 +28,7 @@ The root [`Dockerfile`](../Dockerfile) (multi-stage: `node:20-alpine` frontend b
 
 ## 2. Post-Deploy Verification Checklist
 
-1. **`GET /`** — Confirm the React EOC dashboard loads (with `DEMO / SAMPLE DATA` banner).
+1. **`GET /`** — Confirm the web dashboard loads (with `SAMPLE DATA` / `LIVE` status pill).
 2. **`GET /health`** — Confirm `{"status": "ok", "frontend_bundle": true}` (`frontend_bundle: false` indicates `static/` was not built into the image).
 3. **`GET /api/v1/model-status`** — Confirm `xgboost: "loaded"`, `xgboost_calibrated: true`, `lstm: "loaded"`, `unet: "fallback"`.
 4. **`GET /api/v1/districts`** — Confirm `The Nilgiris`, `Wayanad`, and `Chennai` are listed.

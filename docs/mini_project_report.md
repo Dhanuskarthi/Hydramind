@@ -96,7 +96,7 @@ sequenceDiagram
 - **`backend/app/ai/unet_segmentor.py`**: Optional PyTorch U-Net hook (`fallback` when `unet.pt` is absent).
 - **`backend/app/utils/grid.py` & `grid_cache.py`**: Adaptive vector grid builder (capped at 1,600 cells) and persistent GeoJSON disk cache.
 - **`backend/app/routers/`**: `predict.py` (`/predict`, `/predict/custom`, `/model-status`), `risk.py`, `alerts.py` (authenticated + rate-limited drafting), `historical.py` (illustrative overlays), `villages.py`, `evacuation.py`.
-- **`frontend/src/`**: `App.jsx` (instant baseline + 10-min live refresh), `MapView.jsx` (command header, safety/demo banner, model-status footer), `RiskHeatmap.jsx`, `PrecisionLegend.jsx`, `RiskSummaryModal.jsx`, `AIPredictorModal.jsx`.
+- **`frontend/src/`**: `App.jsx` (instant baseline + 10-min live refresh) and `frontend/src/components/`: `MapView.jsx`, `LeftLayersPanel.jsx`, `DetailsDrawer.jsx`, `AboutModal.jsx`, `RiskHeatmap.jsx`, `RiskSummaryModal.jsx`, `AlertPanel.jsx`, `AIPredictorModal.jsx`, `SatelliteArchiveModal.jsx`, `SatelliteMetadataCard.jsx`, `SatellitePolygonLayer.jsx`, `OSMInfrastructureLayer.jsx`, `WindParticleLayer.jsx`.
 
 ---
 
