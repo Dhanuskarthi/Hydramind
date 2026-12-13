@@ -55,7 +55,7 @@
 - **2:00 – 2:45 | AI Simulator & Second District**:
   Open **Simulator**, run *Coonoor Ghat Flash Flood* against `POST /api/v1/predict/custom`, point out `weights_source: "validation_selected_synthetic"` (`w_lstm: 0.0, w_xgb: 1.0`) and `calibration_applied_to: "xgboost_only"`. Switch to **Wayanad** (`1,656` precomputed cells) in the search bar.
 - **2:45 – 3:00 | Limits, Metrics & Verification**:
-  Click **How this was trained & limits** in the footer (`AboutModal`), and cite `docs/metrics.md` (`2` verified `yes` real events, `< 5` positives guard, `1` held-out event at `93.4%`), `28 passed + 1 skipped` (without TensorFlow; `29 passed` locally with TensorFlow) + `10` frontend passing tests, and `0` `axe-core` violations (`docs/screenshots/README_round6.md`).
+  Click **How this was trained & limits** in the footer (`AboutModal`), and cite `docs/metrics.md` (`2` verified `yes` real events, `< 5` positives guard, `1` held-out event at `93.4%`), `32 passed + 1 skipped` (without TensorFlow; `33 passed` locally with TensorFlow) + `10` frontend passing tests, and `0` `axe-core` violations (`docs/screenshots/README_round6.md`).
 
 ---
 

@@ -124,3 +124,67 @@ def test_weights_file_provenance_and_docs_api_parity():
 
     readme_text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert settings.ENSEMBLE_WEIGHTS_SOURCE in readme_text
+
+
+def _all_active_doc_files():
+    files = [REPO_ROOT / "README.md"]
+    for p in (REPO_ROOT / "docs").rglob("*.md"):
+        if "audit" in p.parts:
+            continue
+        files.append(p)
+    return files
+
+
+def test_no_deleted_jsx_component_references():
+    src_root = REPO_ROOT / "frontend" / "src"
+    existing_jsx = {p.name for p in src_root.rglob("*.jsx")}
+    for doc in _all_active_doc_files():
+        text = doc.read_text(encoding="utf-8")
+        for ref in re.findall(r"\b([A-Za-z0-9_]+\.jsx)\b", text):
+            assert ref in existing_jsx, f"Deleted or missing component '{ref}' referenced in {doc.name}"
+
+
+def test_no_eoc_or_command_center_in_docs():
+    for doc in _all_active_doc_files():
+        text = doc.read_text(encoding="utf-8")
+        assert not re.search(r"\bEOC\b", text), f"Stale 'EOC' UI label found in {doc.name}"
+        assert "Command Center" not in text, f"Stale 'Command Center' label found in {doc.name}"
+
+
+def test_real_positives_count_matches_metrics_md():
+    metrics_text = (REPO_ROOT / "docs" / "metrics.md").read_text(encoding="utf-8")
+    m = re.search(r"n real positives = (\d+)", metrics_text)
+    assert m is not None, "Missing 'n real positives = N' in docs/metrics.md"
+    n_pos = m.group(1)
+
+    for rel in [
+        "README.md",
+        "docs/mini_project_report.md",
+        "docs/presentation_and_demo.md",
+        "docs/viva_qa.md",
+        "docs/SUBMISSION_CHECKLIST.md",
+    ]:
+        text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        has_count = (
+            re.search(rf"(`{n_pos}`|\b{n_pos}\b)[^.\n]{{0,25}}verified", text)
+            or f"n real positives = {n_pos}" in text
+        )
+        assert has_count, f"Expected verified real-positive count ({n_pos}) from docs/metrics.md in {rel}"
+        assert "3 verified" not in text, f"Stale '3 verified' count found in {rel}"
+
+
+def test_submission_checklist_matches_test_counts_json():
+    import json
+
+    counts_path = REPO_ROOT / "docs" / "test_counts.json"
+    assert counts_path.exists(), "docs/test_counts.json missing; run scripts/update_test_counts.py"
+    counts = json.loads(counts_path.read_text(encoding="utf-8"))
+    checklist = (REPO_ROOT / "docs" / "SUBMISSION_CHECKLIST.md").read_text(encoding="utf-8")
+
+    b = counts["backend"]
+    f = counts["frontend"]
+    assert str(b["passed"]) in checklist, f"Backend count {b['passed']} missing from docs/SUBMISSION_CHECKLIST.md"
+    assert str(b["passed_without_tf"]) in checklist, (
+        f"Backend CI count {b['passed_without_tf']} missing from docs/SUBMISSION_CHECKLIST.md"
+    )
+    assert str(f["passed"]) in checklist, f"Frontend count {f['passed']} missing from docs/SUBMISSION_CHECKLIST.md"
