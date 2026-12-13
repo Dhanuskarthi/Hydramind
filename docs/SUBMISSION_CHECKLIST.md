@@ -53,3 +53,13 @@
 [2026-12-08 22:52 IST] Render POST /api/v1/predict?district_name=Nilgiris (warm) -> HTTP 200 (4.67 s) | ACAO: https://hydramind-enkn.vercel.app
 [2026-12-08 22:53 IST] Vercel / -> HTTP 200 | Proxy /health -> HTTP 200 | Playwright console_errors=0, http_errors=0
 ```
+
+
+---
+
+## 6. Verify Manually Before the Viva
+
+1. **GitHub Actions Tab (`https://github.com/Dhanuskarthi/Hydramind/actions`):** Confirm `backend` (Python `3.11` and `3.12`), `frontend` (Node `20`), and `flutter` (`3.29.0`) jobs are all green on the latest `main` commit.
+2. **Cold-Start Phone & Laptop Check:** Open `https://hydramind-enkn.vercel.app` on both a phone and a laptop after Render has been idle (`>= 15 min`) — verify the `SAMPLE DATA` / `Waking server` pill appears immediately over the sample map (no blank screen), then transitions to `LIVE • HH:MM IST`.
+3. **Render Health & Model Endpoints:** Confirm `https://hydramind.onrender.com/health` returns `storage_mode: "ephemeral"` and `https://hydramind.onrender.com/api/v1/model-status` shows `xgboost: "loaded"` and `lstm: "loaded"`.
+4. **Offline Backup Recording:** Keep a local 3-minute 1080p MP4 screen recording (and local `uvicorn` + `npm run dev` terminal) ready in case Wi-Fi drops during the viva.
