@@ -65,6 +65,7 @@ from fetch_open_data import (  # noqa: E402
     REAL_EVENTS_PATH,
     detect_label_source,
 )
+from validate_labels import LABELS_DIR, load_label_files  # noqa: E402
 
 SEED = 42
 RNG = np.random.default_rng(SEED)
@@ -439,6 +440,142 @@ def evaluate_temporal_station_ablation() -> dict:
     }
 
 
+def compute_past_only_rolling_rain(df: pd.DataFrame, group_col: str = "Station_ID") -> pd.DataFrame:
+    """Compute strictly past-only 3-day and 7-day rolling rainfall sums (no day-t leakage)."""
+    out = df.sort_values([group_col, "Date_str"]).copy()
+    shifted = out.groupby(group_col)["Rainfall_mm_24hr"].shift(1).fillna(0.0)
+    out["Past_3day_mm"] = shifted.groupby(out[group_col]).rolling(3, min_periods=1).sum().reset_index(level=0, drop=True)
+    out["Past_7day_mm"] = shifted.groupby(out[group_col]).rolling(7, min_periods=1).sum().reset_index(level=0, drop=True)
+    return out
+
+
+def sample_grid_features_for_point(
+    lat: float,
+    lon: float,
+    grid_dir: Path | None = None,
+) -> dict[str, float]:
+    """Sample nearest cached 150m grid cell terrain features for (lat, lon) if cache exists."""
+    if grid_dir is None:
+        grid_dir = REPO_ROOT / "backend" / "cache" / "grids"
+    if not grid_dir.exists():
+        return {}
+    best_dist = float("inf")
+    best_props: dict[str, float] = {}
+    for gj_path in sorted(grid_dir.glob("*.geojson")):
+        try:
+            gj = json.loads(gj_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for feat in gj.get("features", []):
+            geom = feat.get("geometry") or {}
+            coords = geom.get("coordinates")
+            if not coords:
+                continue
+            if geom.get("type") == "Polygon":
+                ring = coords[0]
+                c_lon = sum(c[0] for c in ring) / len(ring)
+                c_lat = sum(c[1] for c in ring) / len(ring)
+            elif geom.get("type") == "Point":
+                c_lon, c_lat = coords[0], coords[1]
+            else:
+                continue
+            d2 = (c_lat - lat) ** 2 + (c_lon - lon) ** 2
+            if d2 < best_dist:
+                best_dist = d2
+                props = feat.get("properties") or {}
+                best_props = {
+                    k: float(props[k])
+                    for k in ("elevation_m", "slope_deg", "dist_to_river_m", "dist_to_drain_m", "soil_clay_pct", "building_density")
+                    if props.get(k) is not None
+                }
+    return best_props
+
+
+def evaluate_real_split(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    min_positives: int = 5,
+) -> dict | None:
+    """Return metrics + bootstrap CIs if positives >= min_positives, else None ('insufficient positives')."""
+    if int(np.sum(y_true)) < min_positives:
+        return None
+    base = score_predictions(y_true, y_prob)
+    base["brier"] = float(brier_score_loss(y_true, y_prob))
+    base["f1_ci"] = bootstrap_ci(y_true, y_prob, lambda yt, yp: f1_score(yt, (yp >= 0.5).astype(int), zero_division=0))
+    base["roc_auc_ci"] = bootstrap_ci(y_true, y_prob, roc_auc_score)
+    return base
+
+
+def build_matched_real_dataset(
+    om_df: pd.DataFrame,
+    labels_df: pd.DataFrame,
+    seed: int = SEED,
+    neg_same_loc: int = 5,
+    min_gap_days: int = 14,
+) -> pd.DataFrame:
+    """
+    Match verified ('yes', non-example) labels to nearest archive point + grid features,
+    and draw matched non-event rows (>= min_gap_days from any event at same place + nearby places).
+    """
+    if len(labels_df) == 0:
+        return pd.DataFrame()
+    clean = labels_df.copy()
+    if "is_example" in clean.columns:
+        clean = clean[~clean["is_example"].astype(str).str.lower().isin({"true", "1", "yes"})]
+    clean = clean[clean["verified"].astype(str).str.lower() == "yes"]
+    if len(clean) == 0:
+        return pd.DataFrame()
+
+    rng = np.random.default_rng(seed)
+    om_work = om_df.copy()
+    om_work["Date_str"] = om_work["Date"].astype(str)
+    om_work = compute_past_only_rolling_rain(om_work)
+    om_work["dt"] = pd.to_datetime(om_work["Date_str"])
+    ev_dates = pd.to_datetime(clean["date"].astype(str))
+
+    selected_rows = []
+    for _, ev in clean.iterrows():
+        ev_lat, ev_lon = float(ev["lat"]), float(ev["lon"])
+        grid_feats = sample_grid_features_for_point(ev_lat, ev_lon)
+        d2 = (om_work["Lat"] - ev_lat) ** 2 + (om_work["Lon"] - ev_lon) ** 2
+        nearest_sid = om_work.loc[d2.idxmin(), "Station_ID"]
+        same_st = om_work[om_work["Station_ID"] == nearest_sid]
+        pos_match = same_st[same_st["Date_str"] == str(ev["date"])]
+        if len(pos_match) > 0:
+            r = pos_match.iloc[0].to_dict()
+            r.update(grid_feats)
+            r["label"] = 1
+            r["sample_role"] = "verified_event"
+            selected_rows.append(r)
+
+        far_mask = np.ones(len(same_st), dtype=bool)
+        for edt in ev_dates:
+            far_mask &= np.abs((same_st["dt"] - edt).dt.days.values) >= min_gap_days
+        neg_pool = same_st[far_mask]
+        if len(neg_pool) > 0:
+            take = min(neg_same_loc, len(neg_pool))
+            chosen = rng.choice(neg_pool.index.values, size=take, replace=False)
+            for idx in chosen:
+                nr = om_work.loc[idx].to_dict()
+                nr.update(grid_feats)
+                nr["label"] = 0
+                nr["sample_role"] = "same_place_diff_date"
+                selected_rows.append(nr)
+
+        other_st = om_work[om_work["Station_ID"] != nearest_sid]
+        other_same_day = other_st[other_st["Date_str"] != str(ev["date"])]
+        if len(other_same_day) > 0:
+            take_n = min(3, len(other_same_day))
+            chosen_o = rng.choice(other_same_day.index.values, size=take_n, replace=False)
+            for idx in chosen_o:
+                nr = om_work.loc[idx].to_dict()
+                nr["label"] = 0
+                nr["sample_role"] = "nearby_place_neg"
+                selected_rows.append(nr)
+
+    return pd.DataFrame(selected_rows)
+
+
 def evaluate_real_year_split_and_case_study() -> dict | None:
     """
     Real-data evaluation using Open-Meteo 2018-2025 (Jun-Dec) + events_real.csv.
@@ -579,11 +716,19 @@ def evaluate_real_year_split_and_case_study() -> dict | None:
         else:
             oos_rows.append(row_obj)
 
+    label_errors, labels_non_ex = load_label_files(LABELS_DIR)
+    n_labels_dir_verified = (
+        int((labels_non_ex["verified"].astype(str).str.lower() == "yes").sum())
+        if not label_errors and len(labels_non_ex) > 0
+        else 0
+    )
+
     return {
         "n_raw_days": len(om),
         "n_total": len(seq_df),
         "n_pos_total": int(seq_df["Real_Event"].sum()),
         "n_partial_excluded": int(len(ev_partial)),
+        "n_labels_dir_verified": n_labels_dir_verified,
         "n_train": len(tr_df),
         "n_train_pos": int(y_tr.sum()),
         "n_val": len(val_df),
@@ -762,7 +907,7 @@ def write_metrics_md(
     if real_res is not None:
         cs = real_res["case_study"]
         lines += [
-            f"- **Real Dataset**: `{real_res['n_raw_days']}` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `{real_res['n_total']}` 7-day sequences, `{real_res['n_pos_total']}` verified (`verified == \"yes\"`) in-district event positives (`ml_models/data/events_real.csv`; `{real_res['n_partial_excluded']}` `partial` row kept in CSV but excluded from labels; Wayanad 2024 excluded as `out_of_district`).",
+            f"- **Real Dataset**: `{real_res['n_raw_days']}` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `{real_res['n_total']}` 7-day sequences, `{real_res['n_pos_total']}` verified (`verified == \"yes\"`) in-district event positives (`ml_models/data/events_real.csv`; `{real_res['n_partial_excluded']}` `partial` row kept in CSV but excluded from labels; Wayanad 2024 excluded as `out_of_district`; `ml_models/labels/` currently has `{real_res['n_labels_dir_verified']}` non-example verified rows with `labels_example.csv` excluded).",
             f"- **Year-Based Temporal Split**: Train 2018–2022 (`n={real_res['n_train']}`, `{real_res['n_train_pos']}` pos) → Val 2023 (`n={real_res['n_val']}`, `{real_res['n_val_pos']}` pos) → Test 2024–2025 (`n={real_res['n_test']}`, `{real_res['n_test_pos']}` pos).",
             f"- **Val-Selected Real Candidate Weights**: `w_lstm = {real_res['best_w_lstm']:.2f}`, `w_xgb = {real_res['best_w_xgb']:.2f}` (informational only; `< 5` validation positives).",
             "",

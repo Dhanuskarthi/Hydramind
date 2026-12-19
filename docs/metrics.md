@@ -80,7 +80,7 @@
 
 **Section Provenance:** `REAL (Open-Meteo + events_real.csv, n real positives = 2)`
 
-- **Real Dataset**: `6848` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `6624` 7-day sequences, `2` verified (`verified == "yes"`) in-district event positives (`ml_models/data/events_real.csv`; `1` `partial` row kept in CSV but excluded from labels; Wayanad 2024 excluded as `out_of_district`).
+- **Real Dataset**: `6848` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `6624` 7-day sequences, `2` verified (`verified == "yes"`) in-district event positives (`ml_models/data/events_real.csv`; `1` `partial` row kept in CSV but excluded from labels; Wayanad 2024 excluded as `out_of_district`; `ml_models/labels/` currently has `0` non-example verified rows with `labels_example.csv` excluded).
 - **Year-Based Temporal Split**: Train 2018–2022 (`n=4140`, `1` pos) → Val 2023 (`n=828`, `1` pos) → Test 2024–2025 (`n=1656`, `0` pos).
 - **Val-Selected Real Candidate Weights**: `w_lstm = 0.00`, `w_xgb = 1.00` (informational only; `< 5` validation positives).
 
@@ -115,13 +115,13 @@ Only `verified == "yes"` rows (`2` in-district positives across `6624` monsoon s
 
 | Operation | Measured Mean Latency |
 |---|---|
-| LSTM 7-day sequence (`NumPy/h5py`) | 1.10 ms |
-| XGBoost single cell (12 features) | 2.36 ms |
-| XGBoost 500-cell district batch | 3.10 ms |
+| LSTM 7-day sequence (`NumPy/h5py`) | 1.27 ms |
+| XGBoost single cell (12 features) | 3.28 ms |
+| XGBoost 500-cell district batch | 4.58 ms |
 
 ## 5. Limitations
 
 1. **Label Provenance**: No verified GSI Bhukosh, NDMA, or Copernicus EMS ground-truth event file is bundled (`ml_models/data/gsi_bhukosh_nilgiris_events.csv` is absent), so all training and evaluation labels above are **synthetic/rule-derived proxies**. Metrics reflect how well models recover the proxy structure, not real-world disaster accuracy.
-2. **Spatial & Temporal Extent (SYNTHETIC Sections 1–2 only)**: Synthetic station time-series cover only 4 Nilgiris stations (`RS01`–`RS04`) over a single 92-day monsoon window (June–August 2024; 11 positives in the held-out test window, causing wide bootstrap confidence intervals). Real Open-Meteo coverage (`2018–2025` Jun–Dec) is evaluated separately in Section 3.
+2. **Spatial & Temporal Extent**: Station time-series cover only 4 Nilgiris stations (`RS01`–`RS04`) over a single 92-day monsoon window (June–August 2024; 11 positives in the held-out test window, causing wide bootstrap confidence intervals).
 3. **Missing Station Terrain Measurements**: 9 spatial features (`dist_to_river_m`, `slope_deg`, soil clay/sand/permeability, etc.) are unavailable at station point records and are dropped from the station ablation rather than fabricated.
 4. **No Operational Validation**: HydraMind has not been validated against IMD/NDMA official flood or landslide warnings and must not be used for life-safety decisions.
