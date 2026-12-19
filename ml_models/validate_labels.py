@@ -113,7 +113,7 @@ def load_label_files(labels_dir: Path = LABELS_DIR, today: date | None = None) -
 
     frames = []
     for p in sorted(labels_dir.glob("*.csv")):
-        if p.name == "labels_template.csv":
+        if p.name in {"labels_template.csv", "audit_report.csv"}:
             continue
         df_part = pd.read_csv(p)
         if len(df_part) > 0:
@@ -133,6 +133,11 @@ def print_summary(non_example_df: pd.DataFrame) -> None:
         else non_example_df
     )
     print(f"Non-example rows: {len(non_example_df)} | Verified (yes): {len(verified_yes)}")
+    if len(non_example_df) > 0:
+        ver_counts = non_example_df["verified"].astype(str).str.lower().value_counts().to_dict()
+        prec_counts = non_example_df["location_precision"].astype(str).str.lower().value_counts().to_dict()
+        print("By verified status:", ver_counts)
+        print("By location_precision:", prec_counts)
     if len(verified_yes) == 0:
         print("Counts by year/hazard/district: (none)")
         return

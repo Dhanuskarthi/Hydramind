@@ -64,7 +64,9 @@ def test_predict_custom_returns_hazard_and_optional_interval():
 
 
 def test_transfer_report_handles_zero_target_labels(tmp_path: Path):
+    empty_labels = tmp_path / "empty_labels"
+    empty_labels.mkdir()
     out = tmp_path / "TRANSFER_REPORT.md"
-    res = run_transfer_report(out_path=out)
+    res = run_transfer_report(labels_dir=empty_labels, out_path=out)
     assert res["status"] == "insufficient_target_labels"
     assert "no labels for the target district" in out.read_text(encoding="utf-8")

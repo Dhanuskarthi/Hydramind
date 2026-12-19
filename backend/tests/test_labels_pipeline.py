@@ -56,10 +56,16 @@ def test_validator_rejects_bad_rows():
     assert "future date" in joined
 
 
-def test_example_rows_excluded_from_evaluation():
-    errors, non_ex = load_label_files(LABELS_DIR)
+def test_example_rows_excluded_from_evaluation(tmp_path: Path):
+    import shutil
+
+    shutil.copy(LABELS_DIR / "labels_example.csv", tmp_path / "labels_example.csv")
+    errors, non_ex = load_label_files(tmp_path)
     assert errors == []
     assert len(non_ex) == 0
+
+    real_errors, _ = load_label_files(LABELS_DIR)
+    assert real_errors == []
 
     om = pd.DataFrame([
         {"Station_ID": "RS01", "Date": "2019-08-09", "Lat": 11.4064, "Lon": 76.6932, "Rainfall_mm_24hr": 10.0},
