@@ -52,7 +52,7 @@
 - **Chronological split**: Train (`n=192`, `25` pos, Jun 1–Jul 25) → Validation (`n=72`, `14` pos, Jul 26–Aug 12) → Held-Out Test (`n=76`, `11` pos, Aug 13–Aug 31).
 - **Real station attributes used**: `Elevation_m` from `Monitoring_Stations` (`RS01` Coonoor 1858 m, `RS02` Kotagiri 1793 m, `RS03` Kallar 500 m, `RS04` Ooty 2240 m) + daily `Rainfall_mm_24hr` & `Soil_Moisture_avg`.
 - **Unknown features dropped (NOT fabricated as constants)**: `dist_to_river_m, dist_to_drain_m, drainage_density, building_density, road_density, slope_deg, soil_clay_pct, soil_sand_pct, soil_permeability`.
-- **Ensemble weight selected on Validation ONLY**: `w_lstm = 0.00`, `w_xgb = 1.00`.
+- **Ensemble weight selected on Validation ONLY**: `w_lstm = 0.15`, `w_xgb = 0.85`.
 
 ### Held-Out Test Set Results (Evaluated Once, 1000x Bootstrap 95% CI)
 
@@ -62,7 +62,8 @@
 | Random Forest (rain + soil + station elev) | 1.000 | 0.727 | 0.842 [0.615, 1.000] | 0.997 [0.988, 1.000] | 0.986 |
 | LSTM Only (7-day sequence) | 0.300 | 0.273 | 0.286 [0.000, 0.516] | 0.663 [0.469, 0.831] | 0.271 |
 | XGBoost (rain + soil + station elev) | 1.000 | 0.727 | 0.842 [0.615, 1.000] | 0.945 [0.872, 1.000] | 0.862 |
-| Ensemble (`0.00 LSTM + 1.00 XGB`, val-selected) | 1.000 | 0.727 | 0.842 [0.615, 1.000] | 0.945 [0.872, 1.000] | 0.862 |
+| Ensemble (`0.15 LSTM + 0.85 XGB`, val-selected w/ AUC+logloss tie-break) | 1.000 | 0.727 | 0.842 [0.615, 1.000] | 0.856 [0.666, 1.000] | 0.818 |
+| Stacking (`XGBoost + lstm_prob`, STACKING_ENABLED=false) | 1.000 | 0.182 | 0.308 [0.000, 0.600] | 0.962 [0.898, 1.000] | 0.892 |
 
 ### Validation-Set Ensemble Weight Sweep (Used to Pick `w_lstm`)
 
@@ -115,13 +116,13 @@ Only `verified == "yes"` rows (`2` in-district positives across `6624` monsoon s
 
 | Operation | Measured Mean Latency |
 |---|---|
-| LSTM 7-day sequence (`NumPy/h5py`) | 1.27 ms |
-| XGBoost single cell (12 features) | 3.28 ms |
-| XGBoost 500-cell district batch | 4.58 ms |
+| LSTM 7-day sequence (`NumPy/h5py`) | 1.20 ms |
+| XGBoost single cell (12 features) | 2.73 ms |
+| XGBoost 500-cell district batch | 3.53 ms |
 
 ## 5. Limitations
 
 1. **Label Provenance**: No verified GSI Bhukosh, NDMA, or Copernicus EMS ground-truth event file is bundled (`ml_models/data/gsi_bhukosh_nilgiris_events.csv` is absent), so all training and evaluation labels above are **synthetic/rule-derived proxies**. Metrics reflect how well models recover the proxy structure, not real-world disaster accuracy.
-2. **Spatial & Temporal Extent**: Station time-series cover only 4 Nilgiris stations (`RS01`–`RS04`) over a single 92-day monsoon window (June–August 2024; 11 positives in the held-out test window, causing wide bootstrap confidence intervals).
+2. **Spatial & Temporal Extent (SYNTHETIC Sections 1–2 only)**: Synthetic station time-series cover only 4 Nilgiris stations (`RS01`–`RS04`) over a single 92-day monsoon window (June–August 2024; 11 positives in the held-out test window, causing wide bootstrap confidence intervals). Real Open-Meteo coverage (`2018–2025` Jun–Dec) is evaluated separately in Section 3.
 3. **Missing Station Terrain Measurements**: 9 spatial features (`dist_to_river_m`, `slope_deg`, soil clay/sand/permeability, etc.) are unavailable at station point records and are dropped from the station ablation rather than fabricated.
 4. **No Operational Validation**: HydraMind has not been validated against IMD/NDMA official flood or landslide warnings and must not be used for life-safety decisions.
