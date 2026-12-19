@@ -321,6 +321,12 @@ export default function MapView({
                     <dd>{healthStatus?.thresholds_status || "default (not tuned)"}</dd>
                   </div>
                   <div>
+                    <dt>Data Providers</dt>
+                    <dd>
+                      Open-Meteo: {healthStatus?.data_providers?.open_meteo?.status || "active"} • IMERG/IMD: {healthStatus?.data_providers?.imd_or_gpm_imerg?.status || "not_configured"}
+                    </dd>
+                  </div>
+                  <div>
                     <dt>Tracked Settlements</dt>
                     <dd>{villages.length} in {district}</dd>
                   </div>
