@@ -238,3 +238,56 @@ def list_alert_audit_log(
                 (limit,),
             ).fetchall()
     return [dict(r) for r in rows]
+
+
+def save_feedback(
+    rating: int,
+    comment: str = "",
+    actually_affected: str = "unsure",
+    district: str = "Nilgiris",
+    db_path: Path = DEFAULT_DB_PATH,
+) -> int:
+    with _connect(db_path) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                rating INTEGER NOT NULL,
+                comment TEXT NOT NULL DEFAULT '',
+                actually_affected TEXT NOT NULL DEFAULT 'unsure',
+                district TEXT NOT NULL DEFAULT 'Nilgiris',
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        cur = conn.execute(
+            "INSERT INTO feedback (rating, comment, actually_affected, district, created_at) VALUES (?, ?, ?, ?, ?)",
+            (
+                int(rating),
+                str(comment or "")[:500],
+                str(actually_affected),
+                str(district),
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+        conn.commit()
+        return int(cur.lastrowid)
+
+
+def list_feedback(limit: int = 500, db_path: Path = DEFAULT_DB_PATH) -> list[dict]:
+    limit = max(1, min(limit, 5000))
+    with _connect(db_path) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                rating INTEGER NOT NULL,
+                comment TEXT NOT NULL DEFAULT '',
+                actually_affected TEXT NOT NULL DEFAULT 'unsure',
+                district TEXT NOT NULL DEFAULT 'Nilgiris',
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        rows = conn.execute("SELECT * FROM feedback ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    return [dict(r) for r in rows]

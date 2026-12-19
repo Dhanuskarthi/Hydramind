@@ -25,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import get_storage_mode, load_risk_thresholds, settings
 from app.db import close_db_pool, init_db_pool
-from app.routers import alerts, evacuation, historical, predict, risk, villages
+from app.routers import alerts, evacuation, feedback, historical, predict, risk, villages
 from app.services.rainfall_provider import get_provider_statuses
 
 logger = logging.getLogger("hydramind.startup")
@@ -124,6 +124,7 @@ app.include_router(alerts.router)
 app.include_router(villages.router)
 app.include_router(predict.router)
 app.include_router(evacuation.router)
+app.include_router(feedback.router)
 app.include_router(historical.router)
 
 

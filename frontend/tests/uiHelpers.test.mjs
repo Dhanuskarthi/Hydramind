@@ -105,3 +105,12 @@ test("fetchRiskMap handles delayed/504 /predict with sample-data fallback and wa
   assert.equal(resTimeout.is_offline_fallback, true);
   assert.equal(resTimeout.fallback_reason, "timeout_25s");
 });
+
+import { getInitialLang, saveLang, t } from "../src/utils/i18n.js";
+
+test("i18n translates static UI keys and guards localStorage", () => {
+  assert.equal(t("en", "mapTab"), "Map");
+  assert.equal(t("ta", "mapTab"), "வரைபடம்");
+  assert.equal(getInitialLang(), "en");
+  assert.doesNotThrow(() => saveLang("ta"));
+});

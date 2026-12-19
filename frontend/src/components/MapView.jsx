@@ -9,11 +9,13 @@ import LeftLayersPanel from "./LeftLayersPanel.jsx";
 import DetailsDrawer from "./DetailsDrawer.jsx";
 import AboutModal from "./AboutModal.jsx";
 import { fetchModelStatus } from "../services/api.js";
+import { getInitialLang, saveLang, t } from "../utils/i18n.js";
 import { getBannerState, getInitialTheme, saveTheme } from "../utils/uiHelpers.js";
 
 const RiskSummaryModal = lazy(() => import("./RiskSummaryModal.jsx"));
 const AIPredictorModal = lazy(() => import("./AIPredictorModal.jsx"));
 const SatelliteArchiveModal = lazy(() => import("./SatelliteArchiveModal.jsx"));
+const FeedbackModal = lazy(() => import("./FeedbackModal.jsx"));
 
 function MapController({ center, zoom, mapRef }) {
   const map = useMap();
@@ -55,6 +57,7 @@ export default function MapView({
   onClearHistoricalEvent,
 }) {
   const [theme, setTheme] = useState(getInitialTheme);
+  const [lang, setLang] = useState(getInitialLang);
   const [riskVisible, setRiskVisible] = useState(true);
   const [windParticlesVisible, setWindParticlesVisible] = useState(false);
   const [mapStyle, setMapStyle] = useState(() => (getInitialTheme() === "dark" ? "dark" : "osm"));
@@ -68,6 +71,7 @@ export default function MapView({
   const [predictorOpen, setPredictorOpen] = useState(false);
   const [satModalOpen, setSatModalOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
@@ -109,6 +113,7 @@ export default function MapView({
     const onKeyDown = (e) => {
       if (e.key !== "Escape") return;
       setAboutOpen(false);
+      setFeedbackOpen(false);
       setRiskSummaryOpen(false);
       setPredictorOpen(false);
       setSatModalOpen(false);
@@ -239,7 +244,7 @@ export default function MapView({
               setMobileMenuOpen(false);
             }}
           >
-            Map
+            {t(lang, "mapTab")}
           </button>
           <button
             type="button"
@@ -249,7 +254,7 @@ export default function MapView({
               setMobileMenuOpen(false);
             }}
           >
-            Summary {alerts.length > 0 ? `(${alerts.length})` : ""}
+            {t(lang, "summaryTab")} {alerts.length > 0 ? `(${alerts.length})` : ""}
           </button>
           <button
             type="button"
@@ -259,7 +264,7 @@ export default function MapView({
               setMobileMenuOpen(false);
             }}
           >
-            Simulator
+            {t(lang, "simulatorTab")}
           </button>
           <button
             type="button"
@@ -269,7 +274,7 @@ export default function MapView({
               setMobileMenuOpen(false);
             }}
           >
-            Archive
+            {t(lang, "archiveTab")}
           </button>
         </nav>
 
@@ -334,6 +339,20 @@ export default function MapView({
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            className="clean-icon-btn"
+            onClick={() => {
+              const next = lang === "en" ? "ta" : "en";
+              setLang(next);
+              saveLang(next);
+            }}
+            aria-label={`${t(lang, "langBadge")} — ${t(lang, "langToggleLabel")}`}
+            title={t(lang, "langToggleLabel")}
+          >
+            {t(lang, "langBadge")}
+          </button>
 
           <button
             type="button"
@@ -435,9 +454,12 @@ export default function MapView({
 
       {/* ── ONE-LINE PERSISTENT FOOTER DISCLAIMER ── */}
       <footer className="clean-footer">
-        <span>{banner.disclaimer}</span>
+        <span>{t(lang, "disclaimer")}</span>
         <button type="button" className="clean-link-btn" onClick={() => setAboutOpen(true)}>
-          How this was trained &amp; limits
+          {t(lang, "aboutBtn")}
+        </button>
+        <button type="button" className="clean-link-btn" onClick={() => setFeedbackOpen(true)}>
+          {t(lang, "feedbackBtn")}
         </button>
       </footer>
 
@@ -468,6 +490,13 @@ export default function MapView({
               onQuickCity?.("Coonoor");
               setRiskVisible(true);
             }}
+          />
+        )}
+        {feedbackOpen && (
+          <FeedbackModal
+            isOpen={feedbackOpen}
+            onClose={() => setFeedbackOpen(false)}
+            district={district}
           />
         )}
       </Suspense>
