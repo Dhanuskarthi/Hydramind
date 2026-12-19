@@ -139,6 +139,7 @@ async def health():
         "status": "ok",
         "frontend_bundle": _has_frontend_bundle(),
         "storage_mode": get_storage_mode(),
+        "feedback_storage": "postgres" if os.getenv("DATABASE_URL", "").strip() else "ephemeral",
         "thresholds_status": thresholds_status,
         "risk_thresholds": thresholds,
         "data_providers": get_provider_statuses(),

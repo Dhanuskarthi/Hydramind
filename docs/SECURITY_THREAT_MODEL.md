@@ -21,3 +21,8 @@ Run locally and in CI:
 - **Frontend `npm audit`:** `total: 4` (`critical: 1, high: 1, moderate: 2, low: 0`) in build/dev tooling (`vite` / `source-map-js`); zero runtime secrets or third-party auth tokens in client bundle.
 - **Rate-Limit & Approval Review:** `/api/v1/alerts/send` enforces `5 req/min` per IP + `15-min` deduplication + `X-API-Key` (`hmac.compare_digest`). Optional 2-person approval (`REQUIRE_TWO_PERSON_APPROVAL=true` or `enforce_two_person=true`) blocks `approver == drafter` with HTTP `400`.
 - **Immutable Audit & Dry-Run Templates:** `GET /api/v1/alerts/audit/export` exports CSV; `GET /api/v1/alerts/{id}/preview` returns static EN/TA templates with `dispatch_enabled: false`.
+
+## Round 9 Phase 4 Security Refresh (`2026-12-20`)
+- **Frontend `npm audit` (`4` dev/build vulnerabilities; `npm audit --omit=dev` = `0 vulnerabilities`):** `esbuild <=0.24.2` (moderate, dev server only), `vite <=6.4.5` (depends on `esbuild`), `semver 6.0.0–6.3.1` (moderate, ReDoS in build/dev tooling), `source-map-js 1.0.0–1.2.1` (high, CSS/build tooling). None affect the production static bundle runtime; upgrading `vite` to `8.x` is deferred to avoid breaking changes before submission.
+- **Python `pip-audit`:** `pip_audit` is not installed in the local Windows `venv`; dependency pinning is tracked via `backend/requirements.txt` and `requirements-dev.txt`.
+- **Feedback Endpoint Hardening:** `GET /api/v1/feedback/export` now requires `X-API-Key` (`401`/`503` without it); `POST /api/v1/feedback` enforces `10 req/min` per-IP rate limiting and rejects email/phone PII patterns (`422`).
