@@ -65,6 +65,7 @@ class Settings:
     SENTINEL_HUB_CLIENT_SECRET: str = os.getenv("SENTINEL_HUB_CLIENT_SECRET", "")
     ALERT_API_KEY: str = os.getenv("ALERT_API_KEY", "")
     ENABLE_ALERT_DISPATCH: bool = os.getenv("ENABLE_ALERT_DISPATCH", "false").lower() == "true"
+    REQUIRE_TWO_PERSON_APPROVAL: bool = os.getenv("REQUIRE_TWO_PERSON_APPROVAL", "false").lower() == "true"
     STACKING_ENABLED: bool = os.getenv("STACKING_ENABLED", "false").lower() == "true"
     UNET_ENABLED: bool = os.getenv("UNET_ENABLED", "false").lower() == "true"
     UNCERTAINTY_ENABLED: bool = os.getenv("UNCERTAINTY_ENABLED", "false").lower() == "true"

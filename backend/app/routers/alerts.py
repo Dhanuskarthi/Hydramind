@@ -1,10 +1,13 @@
+import csv
 import hmac
+import io
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Query, Request
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.config import settings
@@ -36,6 +39,7 @@ class AlertDraftRequest(BaseModel):
     village: str = Field(..., min_length=2, max_length=120)
     message: str = Field(..., min_length=5, max_length=500)
     expires_hours: int = Field(default=6, ge=1, le=72)
+    drafter: str = Field(default="api_key_user", min_length=2, max_length=80)
 
 
 def _verify_api_key(x_api_key: Optional[str]) -> None:
@@ -111,6 +115,7 @@ async def draft_alert(
         "village": alert.village,
         "message": alert.message,
         "status": "draft",
+        "drafter": alert.drafter,
         "approved_by": None,
         "dispatched": False,
         "dispatch_note": "alert drafting (dispatch integration planned)",
@@ -147,14 +152,22 @@ def dispatch_provider_stub(alert_entry: dict) -> dict:
 @router.post("/alerts/{alert_id}/approve")
 async def approve_alert(
     alert_id: int,
+    approver: str = "api_key_user",
+    enforce_two_person: Optional[bool] = None,
     x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
 ):
     """Promote a draft alert to 'approved'; dispatches only if ENABLE_ALERT_DISPATCH=true."""
     _verify_api_key(x_api_key)
+    two_person = settings.REQUIRE_TWO_PERSON_APPROVAL if enforce_two_person is None else enforce_two_person
     for entry in _ALERTS:
         if entry["id"] == alert_id:
+            if two_person and entry.get("drafter") == approver:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Two-person approval required: approver must differ from drafter.",
+                )
             entry["status"] = "approved"
-            entry["approved_by"] = "api_key_user"
+            entry["approved_by"] = approver
             entry["approved_at"] = datetime.now(timezone.utc).isoformat()
             dispatched = False
             provider = None
@@ -167,7 +180,7 @@ async def approve_alert(
             update_alert_status(
                 alert_id,
                 status="approved",
-                actor="api_key_user",
+                actor=approver,
                 dispatched=dispatched,
                 dispatch_provider=provider,
             )
@@ -212,3 +225,45 @@ async def reject_alert(
 async def get_alert_audit_log(alert_id: Optional[int] = None, limit: int = 100):
     """Return SQLite audit trail for alert drafts, approvals, and rejections."""
     return {"items": list_alert_audit_log(alert_id=alert_id, limit=limit)}
+
+
+@router.get("/alerts/audit/export")
+async def export_alert_audit_csv(limit: int = Query(500, ge=1, le=5000)):
+    """Export immutable alert audit trail as CSV."""
+    rows = list_alert_audit_log(limit=limit)
+    buf = io.StringIO()
+    writer = csv.DictWriter(
+        buf,
+        fieldnames=["id", "alert_id", "action", "actor", "details", "created_at"],
+        extrasaction="ignore",
+    )
+    writer.writeheader()
+    for r in rows:
+        writer.writerow(r)
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="hydramind_alert_audit.csv"'},
+    )
+
+
+@router.get("/alerts/{alert_id}/preview")
+async def preview_alert_templates(alert_id: int):
+    """Dry-run English and Tamil SMS/WhatsApp message preview (never dispatches)."""
+    for entry in _ALERTS:
+        if entry["id"] == alert_id:
+            en_text = (
+                f"[PROTOTYPE DRY-RUN] HydraMind {entry['severity']} {entry['type']} "
+                f"for {entry['village']}: {entry['message']} Follow official IMD/NDMA advisories."
+            )
+            ta_text = (
+                f"[மாதிரி முன்னோட்டம் / Needs native review] {entry['village']} ({entry['severity']}): "
+                f"{entry['message']} அதிகாரப்பூர்வ IMD/NDMA அறிவிப்புகளைப் பின்பற்றவும்."
+            )
+            return {
+                "alert_id": alert_id,
+                "dry_run": True,
+                "dispatch_enabled": settings.ENABLE_ALERT_DISPATCH,
+                "templates": {"en": en_text, "ta": ta_text},
+            }
+    raise HTTPException(status_code=404, detail=f"Alert {alert_id} not found.")

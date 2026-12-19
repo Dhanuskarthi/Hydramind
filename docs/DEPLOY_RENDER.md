@@ -54,3 +54,5 @@ To reduce 30–60 s Render free-tier sleep delays during viva/demo windows, conf
 1. Render's free tier provides **750 active instance-hours/month** (enough for one 24/7 service if no other free web services share the quota).
 2. A new deploy or manual restart still triggers a full cold start (~30–60 s).
 3. Keeping the container awake does **not** make SQLite persistent — a redeploy still resets ephemeral disk storage.
+
+3. **Optional Free External Postgres (Neon / Supabase):** Set `DATABASE_URL=postgresql://...` in Render Environment Variables to switch `storage_mode` to `"persistent"` without a paid Render disk, and run `scripts/migrate_sqlite_to_postgres.py` if migrating existing records. (SQLite remains the zero-config default.)
