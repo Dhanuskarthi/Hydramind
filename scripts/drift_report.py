@@ -14,6 +14,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 from app.services.sqlite_store import get_prediction_history  # noqa: E402
 
+MIN_RECENT_SAMPLES = 30
+
 
 def compute_psi(expected: np.ndarray, actual: np.ndarray, bins: int = 10) -> float:
     exp = np.asarray(expected, dtype=float)
@@ -37,33 +39,56 @@ def generate_drift_report(
     train_df = pd.read_csv(train_csv)
     hist = get_prediction_history(limit=200)
     rain_train = train_df["rainfall_current_rainfall_mm"].dropna().values
+    n_recent = len(hist)
+    n_train = len(rain_train)
 
-    if len(hist) < 5:
-        status = "insufficient_live_samples"
-        psi_val, ks_stat, ks_p = 0.0, 0.0, 1.0
-        note = f"Only {len(hist)} recent prediction rows in SQLite (< 5 needed for drift test)."
+    if n_recent < MIN_RECENT_SAMPLES:
+        status = "insufficient_recent_data"
+        psi_val, ks_stat, ks_p = None, None, None
+        note = (
+            f"insufficient recent data (n={n_recent}, minimum {MIN_RECENT_SAMPLES} required) "
+            f"vs {n_train} training rows."
+        )
+        psi_str, ks_str, p_str = "N/A", "N/A", "N/A"
+        interp = f"insufficient recent data (n={n_recent})"
     else:
         hist_rain = np.array([float(r.get("rainfall_mm") or 0.0) for r in hist], dtype=float)
         psi_val = compute_psi(rain_train, hist_rain)
         ks_res = ks_2samp(rain_train, hist_rain)
         ks_stat, ks_p = float(ks_res.statistic), float(ks_res.pvalue)
         status = "ok"
-        note = f"Compared {len(hist)} recent rows against {len(rain_train)} training rows."
+        note = f"Compared n={n_recent} recent rows against n={n_train} training rows."
+        psi_str, ks_str, p_str = f"{psi_val:.4f}", f"{ks_stat:.4f}", f"{ks_p:.4f}"
+        if psi_val < 0.10:
+            interp = "PSI < 0.10 (stable)"
+        elif psi_val < 0.25:
+            interp = "Monitor (0.10 <= PSI < 0.25)"
+        else:
+            interp = "Investigate (PSI >= 0.25)"
 
-    interp = "PSI < 0.10 (stable)" if psi_val < 0.10 else "Monitor (> 0.10)"
     lines = [
         "# HydraMind Feature & Prediction Drift Report",
         "",
         f"- **Generated:** `{datetime.now(timezone.utc).isoformat()}`",
+        f"- **Sample Sizes:** `n_recent = {n_recent}`, `n_train = {n_train}` "
+        f"(minimum `{MIN_RECENT_SAMPLES}` recent rows required)",
         f"- **Status:** `{status}` — {note}",
         "",
         "| Feature / Signal | PSI | KS Statistic | KS p-value | Interpretation |",
         "|---|---:|---:|---:|---|",
-        f"| `rainfall_current_rainfall_mm` | {psi_val:.4f} | {ks_stat:.4f} | {ks_p:.4f} | {interp} |",
+        f"| `rainfall_current_rainfall_mm` | {psi_str} | {ks_str} | {p_str} | {interp} |",
+        "",
+        "> Note: PSI thresholds (`0.10` / `0.25`) are rules of thumb, not calibrated operational alarms.",
         "",
     ]
     out_path.write_text("\n".join(lines), encoding="utf-8")
-    return {"status": status, "n_recent": len(hist), "psi": psi_val, "ks_stat": ks_stat}
+    return {
+        "status": status,
+        "n_recent": n_recent,
+        "n_train": n_train,
+        "psi": psi_val,
+        "ks_stat": ks_stat,
+    }
 
 
 if __name__ == "__main__":

@@ -1,0 +1,19 @@
+{
+  "q_hat": 0.29634,
+  "alpha": 0.1,
+  "n_calibration": 1009,
+  "n_heldout_eval": 1009,
+  "empirical_coverage": 0.8969,
+  "alphas": {
+    "0.10": {
+      "q_hat": 0.29634,
+      "empirical_coverage": 0.8969
+    },
+    "0.20": {
+      "q_hat": 0.231456,
+      "empirical_coverage": 0.7978
+    }
+  },
+  "label_provenance": "synthetic labels",
+  "generated_at": "2026-12-19T18:34:27.032792+00:00"
+}

@@ -14,4 +14,4 @@
 
 ## Intended Use & Limits
 - **Intended Use:** Informational 7-day rainfall trend indicator (`Rainfall trend (informational, not in score)`).
-- **Limits:** Small held-out sample size (`n=76`) yields wide CIs; coarse reanalysis grid cells under-report localised cloudburst peaks.
+- **Limits:** Small held-out sample size (`n=76`) yields wide CIs; coarse reanalysis grid cells under-report localised cloudburst peaks. Conformal intervals (`backend/models/conformal.json`, `UNCERTAINTY_ENABLED=false`) apply to the production `XGBoost` score, not the informational LSTM trend.

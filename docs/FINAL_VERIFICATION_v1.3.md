@@ -73,9 +73,14 @@ P8_MOBILE_390: {"sw":390,"iw":390}
 | `REQUIRE_TWO_PERSON_APPROVAL` | `false` | Enforces `drafter != approver` when enabled |
 | `STACKING_ENABLED` | `false` | Experimental; production remains `0.00 LSTM / 1.00 XGBoost` (`< 5` real test positives) |
 | `UNET_ENABLED` | `false` | Optional CPU U-Net mask preview (`ml_models/unet/`); disabled without trained weights |
-| `UNCERTAINTY_ENABLED` | `false` | Split-conformal `probability_interval` hidden until enabled |
+| `UNCERTAINTY_ENABLED` | `false` | Split-conformal `probability_interval` via `conformal.json` (`q_hat = 0.29634`, `n = 1,009` synthetic; `"not calibrated"` if `< 50`) |
 | `ENABLE_BACKGROUND_REFRESH` | `true` | Periodic background weather/grid cache refresh |
 | `DATABASE_URL` | `""` (unset) | Optional Postgres adapter; defaults to SQLite (`storage_mode: "ephemeral"`) |
+
+### Round 9 Phase 1 Hardening
+- **Conformal Calibration (`ml_models/calibrate_uncertainty.py`):** Computed `q_hat = 0.29634` (`alpha = 0.10`, held-out synthetic coverage `0.8969` on `n = 1,009`) and `q_hat = 0.231456` (`alpha = 0.20`, coverage `0.7978`); API never uses a hidden constant fallback.
+- **Feedback Export & PII Guard (`backend/app/routers/feedback.py`):** `GET /api/v1/feedback/export` requires `X-API-Key`; `POST /api/v1/feedback` is rate-limited and rejects email/phone patterns (`422`).
+- **Drift Report (`scripts/drift_report.py`):** Enforces `n_recent >= 30` before computing PSI/KS (`insufficient_recent_data` otherwise; no `"Monitor"` label on tiny samples).
 
 ---
 

@@ -12,6 +12,7 @@
 ## Evaluation Metrics (1000x Bootstrap 95% CI)
 - **Spatial `GroupKFold` (4 Nilgiris zones, synthetic):** `F1 = 0.590 [0.546, 0.632]`, `ROC-AUC = 0.846 [0.826, 0.867]`, `PR-AUC = 0.669`.
 - **Platt Calibration OOF Brier:** `0.1119` → `0.1065`.
+- **Split-Conformal Uncertainty (`backend/models/conformal.json`, `UNCERTAINTY_ENABLED=false`):** `q_hat = 0.29634` (`alpha = 0.10`, `n_calibration = 1,009`, synthetic held-out coverage `0.8969` on `n = 1,009`; `alpha = 0.20` -> `q_hat = 0.231456`, coverage `0.7978`). Returns `null` / `"not calibrated"` if `n_calibration < 50`.
 - **Temporal Held-Out Test (`n=76`, synthetic):** `F1 = 0.842 [0.615, 1.000]`, `ROC-AUC = 0.945`.
 - **CPU Latency:** `2.73 ms` (1 cell), `3.53 ms` (500 cells).
 

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from drift_report import compute_psi, generate_drift_report  # noqa: E402
+from drift_report import compute_psi  # noqa: E402
 
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
@@ -62,11 +62,19 @@ def test_two_person_approval_csv_export_and_dry_run_preview(monkeypatch):
     assert "action,actor" in csv_res.text
 
 
-def test_drift_report_generation(tmp_path: Path):
+def test_drift_report_generation(tmp_path: Path, monkeypatch):
+    import drift_report
+
     psi = compute_psi([10.0, 20.0, 30.0, 40.0], [10.0, 20.0, 30.0, 40.0])
     assert psi == 0.0
+
+    # Under 30 recent samples -> insufficient_recent_data and no "Monitor" label
+    monkeypatch.setattr(drift_report, "get_prediction_history", lambda limit=200: [{"rainfall_mm": 12.0}] * 6)
     out = tmp_path / "DRIFT_REPORT.md"
-    res = generate_drift_report(out_path=out)
-    assert out.exists()
-    assert "PSI" in out.read_text(encoding="utf-8")
-    assert res["status"] in {"ok", "insufficient_live_samples"}
+    res = drift_report.generate_drift_report(out_path=out)
+    text = out.read_text(encoding="utf-8")
+    assert res["status"] == "insufficient_recent_data"
+    assert res["psi"] is None
+    assert "insufficient recent data (n=6" in text
+    assert "Monitor" not in text
+    assert "rules of thumb" in text

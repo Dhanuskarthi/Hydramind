@@ -22,11 +22,14 @@ export default function FeedbackModal({ isOpen, onClose, district = "Nilgiris" }
           district,
         }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `HTTP ${res.status}`);
+      }
       setStatus("saved");
       setComment("");
-    } catch {
-      setStatus("error");
+    } catch (err) {
+      setStatus(err?.message && !err.message.startsWith("HTTP ") ? err.message : "error");
     }
   };
 
@@ -40,7 +43,7 @@ export default function FeedbackModal({ isOpen, onClose, district = "Nilgiris" }
 
         <form onSubmit={handleSubmit} className="clean-modal-body">
           <div className="clean-callout neutral">
-            <strong>Privacy Note:</strong> No personal data, names, phone numbers, or IP addresses are collected or stored.
+            <strong>Privacy Note:</strong> Please do not include names, phone numbers or other personal information. No personal data or IP addresses are collected or stored.
           </div>
 
           <label className="left-section">
@@ -85,6 +88,9 @@ export default function FeedbackModal({ isOpen, onClose, district = "Nilgiris" }
 
           {status === "saved" && <p className="popover-status-msg">Thank you — anonymous feedback saved.</p>}
           {status === "error" && <p className="muted-caption">Could not reach backend right now; please try again when online.</p>}
+          {status !== "idle" && status !== "saving" && status !== "saved" && status !== "error" && (
+            <p className="muted-caption" role="alert">{status}</p>
+          )}
 
           <div className="clean-modal-footer" style={{ gap: "8px" }}>
             <button type="button" className="clean-btn-secondary" onClick={onClose}>Close</button>

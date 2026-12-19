@@ -340,7 +340,7 @@ HydraMind includes pre-configured `vercel.json` files for zero-configuration, in
 | `REQUIRE_TWO_PERSON_APPROVAL` | `false` | Enforces `drafter != approver` when approving drafted alerts |
 | `STACKING_ENABLED` | `false` | Experimental LSTM-into-XGBoost stacking (kept off until `>= 5` real test positives) |
 | `UNET_ENABLED` | `false` | Optional CPU U-Net mask preview (`ml_models/unet/`); disabled without trained weights |
-| `UNCERTAINTY_ENABLED` | `false` | Exposes split-conformal `probability_interval` in API/UI |
+| `UNCERTAINTY_ENABLED` | `false` | Exposes calibrated split-conformal `probability_interval` (`conformal.json`; returns `"not calibrated"` if `n < 50`) |
 | `ENABLE_BACKGROUND_REFRESH` | `true` | Periodic background weather/grid cache refresh |
 | `DATABASE_URL` | `""` (unset) | Optional PostgreSQL URL; defaults to local SQLite (`storage_mode: "ephemeral"`) |
 
