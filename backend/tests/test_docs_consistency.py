@@ -212,3 +212,21 @@ def test_model_cards_and_feature_flags_consistent():
         "UNCERTAINTY_ENABLED",
     ):
         assert flag in readme_text, f"Feature flag {flag} missing from README.md"
+
+
+def test_thresholds_conformal_and_transfer_docs_parity():
+    import json
+
+    th = json.loads((REPO_ROOT / "backend" / "models" / "risk_thresholds.json").read_text(encoding="utf-8"))
+    assert th["tuned"] is False
+    assert th["n_positives"] < 20
+
+    conf = json.loads((REPO_ROOT / "backend" / "models" / "conformal.json").read_text(encoding="utf-8"))
+    assert conf["n_calibration"] >= 50
+    assert "synthetic" in conf["label_provenance"].lower()
+
+    ver_text = (REPO_ROOT / "docs" / "FINAL_VERIFICATION_v1.3.md").read_text(encoding="utf-8")
+    assert "conformal.json" in ver_text
+
+    transfer_text = (REPO_ROOT / "docs" / "TRANSFER_REPORT.md").read_text(encoding="utf-8")
+    assert "insufficient_target_labels" in transfer_text

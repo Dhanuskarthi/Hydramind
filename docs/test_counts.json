@@ -1,9 +1,9 @@
 {
   "generated_at_utc": "2026-12-19T17:52:19.203387+00:00",
   "backend": {
-    "passed": 56,
+    "passed": 59,
     "skipped": 0,
-    "passed_without_tf": 55,
+    "passed_without_tf": 58,
     "skipped_without_tf": 1
   },
   "frontend": {

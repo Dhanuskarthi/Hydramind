@@ -1,6 +1,6 @@
 # Model Card: XGBoost Spatial Susceptibility Classifier
 
-- **Generated:** `2026-12-19T17:12:40.112003+00:00`
+- **Generated:** `2026-12-19T19:55:03.646988+00:00`
 - **Artifact:** `backend/models/flood_susceptibility.json` + Platt calibrator `backend/models/xgb_calibrator.json`
 - **Production Weight:** `w_xgb = 1.00` (XGBoost-only kept because real test split has `0` positives `< 5`).
 - **Stacking Experiment (`STACKING_ENABLED=false`):** `F1 = 0.308 [0.000, 0.600]`, `ROC-AUC = 0.962` vs Blend `F1 = 0.842` vs XGB-only `F1 = 0.842`.
@@ -14,7 +14,7 @@
 - **Platt Calibration OOF Brier:** `0.1119` → `0.1065`.
 - **Split-Conformal Uncertainty (`backend/models/conformal.json`, `UNCERTAINTY_ENABLED=false`):** `q_hat = 0.29634` (`alpha = 0.10`, `n_calibration = 1,009`, synthetic held-out coverage `0.8969` on `n = 1,009`; `alpha = 0.20` -> `q_hat = 0.231456`, coverage `0.7978`). Returns `null` / `"not calibrated"` if `n_calibration < 50`.
 - **Temporal Held-Out Test (`n=76`, synthetic):** `F1 = 0.842 [0.615, 1.000]`, `ROC-AUC = 0.945`.
-- **CPU Latency:** `2.73 ms` (1 cell), `3.53 ms` (500 cells).
+- **CPU Latency:** `4.66 ms` (1 cell), `6.18 ms` (500 cells).
 
 ## Intended Use & Limits
 - **Intended Use:** Academic research prototype for hyper-local flood/landslide susceptibility mapping in The Nilgiris, Wayanad, and Chennai.

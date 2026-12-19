@@ -81,7 +81,7 @@
 
 **Section Provenance:** `REAL (Open-Meteo + events_real.csv, n real positives = 2)`
 
-- **Real Dataset**: `6848` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `6624` 7-day sequences, `2` verified (`verified == "yes"`) in-district event positives (`ml_models/data/events_real.csv`; `1` `partial` row kept in CSV but excluded from labels; Wayanad 2024 excluded as `out_of_district`; `ml_models/labels/` currently has `0` non-example verified rows with `labels_example.csv` excluded).
+- **Real Dataset**: `6848` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `6624` 7-day sequences, `2` verified (`verified == "yes"`) in-district event positives (`ml_models/data/events_real.csv`; `1` `partial` row kept in CSV but excluded from labels; Wayanad 2024 excluded as `out_of_district`; `ml_models/labels/` currently has `6` non-example verified rows with `labels_example.csv` excluded).
 - **Year-Based Temporal Split**: Train 2018–2022 (`n=4140`, `1` pos) → Val 2023 (`n=828`, `1` pos) → Test 2024–2025 (`n=1656`, `0` pos).
 - **Val-Selected Real Candidate Weights**: `w_lstm = 0.00`, `w_xgb = 1.00` (informational only; `< 5` validation positives).
 
@@ -116,9 +116,9 @@ Only `verified == "yes"` rows (`2` in-district positives across `6624` monsoon s
 
 | Operation | Measured Mean Latency |
 |---|---|
-| LSTM 7-day sequence (`NumPy/h5py`) | 1.20 ms |
-| XGBoost single cell (12 features) | 2.73 ms |
-| XGBoost 500-cell district batch | 3.53 ms |
+| LSTM 7-day sequence (`NumPy/h5py`) | 1.66 ms |
+| XGBoost single cell (12 features) | 4.66 ms |
+| XGBoost 500-cell district batch | 6.18 ms |
 
 ## 5. Limitations
 

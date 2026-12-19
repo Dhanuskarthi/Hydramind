@@ -2,7 +2,7 @@
   "data_used": "events_real.csv (n=2 verified positives; <20 threshold for tuning)",
   "n_positives": 2,
   "tuned": false,
-  "date": "2026-12-19T16:50:56.769723+00:00",
+  "date": "2026-12-19T19:55:08.608453+00:00",
   "cost_ratio": "10:1",
   "thresholds": {
     "MINIMAL": 0.0,
