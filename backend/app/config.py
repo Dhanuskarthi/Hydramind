@@ -72,6 +72,9 @@ class Settings:
         "https://hydramind-enkn.vercel.app,https://hydramind.onrender.com",
     ).split(",")
 
+    COST_MISSED_EVENT: float = float(os.getenv("COST_MISSED_EVENT", "10.0"))
+    COST_FALSE_ALARM: float = float(os.getenv("COST_FALSE_ALARM", "1.0"))
+
     RISK_THRESHOLDS = {
         "MINIMAL": 0.0,
         "LOW": 0.25,
@@ -89,6 +92,30 @@ class Settings:
         "current_rainfall": 0.25,
         "soil_moisture": 0.15,
     }
+
+
+def load_risk_thresholds(model_dir: str | None = None) -> tuple[dict[str, float], str]:
+    """Load tuned risk thresholds if present and n_positives >= 20; else return defaults."""
+    import json
+    from pathlib import Path
+
+    default = dict(Settings.RISK_THRESHOLDS)
+    base_dir = Path(model_dir or settings.MODEL_DIR)
+    path = base_dir / "risk_thresholds.json"
+    if not path.exists():
+        return default, "default (not tuned)"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        n_pos = int(data.get("n_positives", 0))
+        th = data.get("thresholds") or {}
+        if n_pos < 20:
+            return default, "default (not tuned)"
+        low, med, high, crit = float(th["LOW"]), float(th["MEDIUM"]), float(th["HIGH"]), float(th["CRITICAL"])
+        if not (0.0 < low < med < high < crit < 1.0):
+            return default, "default (not tuned)"
+        return {"MINIMAL": 0.0, "LOW": low, "MEDIUM": med, "HIGH": high, "CRITICAL": crit}, "tuned"
+    except Exception:
+        return default, "default (not tuned)"
 
 
 def get_storage_mode() -> str:

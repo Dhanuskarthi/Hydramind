@@ -73,6 +73,7 @@ export default function MapView({
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [modelStatus, setModelStatus] = useState(null);
+  const [healthStatus, setHealthStatus] = useState(null);
   const mapRef = useRef(null);
   const searchRef = useRef(null);
 
@@ -94,6 +95,12 @@ export default function MapView({
     fetchModelStatus().then((st) => {
       if (active && st) setModelStatus(st);
     });
+    fetch("/health")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((h) => {
+        if (active && h) setHealthStatus(h);
+      })
+      .catch(() => {});
     return () => { active = false; };
   }, [isDemoData]);
 
@@ -308,6 +315,10 @@ export default function MapView({
                   <div>
                     <dt>Weights</dt>
                     <dd>0.00 LSTM / 1.00 XGBoost (validation-selected, synthetic labels)</dd>
+                  </div>
+                  <div>
+                    <dt>Risk Thresholds</dt>
+                    <dd>{healthStatus?.thresholds_status || "default (not tuned)"}</dd>
                   </div>
                   <div>
                     <dt>Tracked Settlements</dt>

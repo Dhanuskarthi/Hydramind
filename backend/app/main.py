@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.config import get_storage_mode, settings
+from app.config import get_storage_mode, load_risk_thresholds, settings
 from app.db import close_db_pool, init_db_pool
 from app.routers import alerts, evacuation, historical, predict, risk, villages
 
@@ -132,10 +132,13 @@ def _has_frontend_bundle() -> bool:
 
 @app.get("/health")
 async def health():
+    thresholds, thresholds_status = load_risk_thresholds()
     return {
         "status": "ok",
         "frontend_bundle": _has_frontend_bundle(),
         "storage_mode": get_storage_mode(),
+        "thresholds_status": thresholds_status,
+        "risk_thresholds": thresholds,
     }
 
 

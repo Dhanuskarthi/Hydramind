@@ -1,0 +1,58 @@
+{
+  "data_used": "events_real.csv (n=2 verified positives; <20 threshold for tuning)",
+  "n_positives": 2,
+  "tuned": false,
+  "date": "2026-12-19T16:50:56.769723+00:00",
+  "cost_ratio": "10:1",
+  "thresholds": {
+    "MINIMAL": 0.0,
+    "LOW": 0.25,
+    "MEDIUM": 0.45,
+    "HIGH": 0.65,
+    "CRITICAL": 0.85
+  },
+  "sensitivity_table": [
+    {
+      "cost_ratio": "5:1",
+      "cost_missed": 5.0,
+      "cost_false_alarm": 1.0,
+      "thresholds": {
+        "MINIMAL": 0.0,
+        "LOW": 0.12,
+        "MEDIUM": 0.21,
+        "HIGH": 0.3,
+        "CRITICAL": 0.85
+      }
+    },
+    {
+      "cost_ratio": "10:1",
+      "cost_missed": 10.0,
+      "cost_false_alarm": 1.0,
+      "thresholds": {
+        "MINIMAL": 0.0,
+        "LOW": 0.12,
+        "MEDIUM": 0.21,
+        "HIGH": 0.3,
+        "CRITICAL": 0.85
+      }
+    },
+    {
+      "cost_ratio": "20:1",
+      "cost_missed": 20.0,
+      "cost_false_alarm": 1.0,
+      "thresholds": {
+        "MINIMAL": 0.0,
+        "LOW": 0.12,
+        "MEDIUM": 0.21,
+        "HIGH": 0.3,
+        "CRITICAL": 0.85
+      }
+    }
+  ],
+  "calibration_comparison": {
+    "platt_test_brier": null,
+    "isotonic_test_brier": null,
+    "selected": "platt",
+    "reason": "insufficient_class_variety"
+  }
+}
