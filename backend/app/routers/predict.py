@@ -28,6 +28,7 @@ from fastapi import APIRouter, Body, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.ai.lstm_forecaster import LSTMForecaster
+from app.ai.uncertainty import get_probability_interval
 from app.ai.unet_segmentor import UNetSegmentor
 from app.ai.xgboost_predictor import FEATURE_COLUMNS, XGBoostPredictor
 from app.config import settings
@@ -483,6 +484,8 @@ async def predict_custom_scenario(req: CustomScenarioRequest):
         "confidence_tag": confidence_tag,
         "top_drivers": custom_drivers,
         "risk_level": risk_level,
+        "hazard": "combined",
+        "probability_interval": get_probability_interval(blended_risk),
         "landslide_susceptibility": round(landslide_risk, 3),
         "estimated_inundation_m": est_depth,
         "time_to_surge_hours": time_to_surge,

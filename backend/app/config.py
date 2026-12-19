@@ -67,6 +67,7 @@ class Settings:
     ENABLE_ALERT_DISPATCH: bool = os.getenv("ENABLE_ALERT_DISPATCH", "false").lower() == "true"
     STACKING_ENABLED: bool = os.getenv("STACKING_ENABLED", "false").lower() == "true"
     UNET_ENABLED: bool = os.getenv("UNET_ENABLED", "false").lower() == "true"
+    UNCERTAINTY_ENABLED: bool = os.getenv("UNCERTAINTY_ENABLED", "false").lower() == "true"
 
     ALLOWED_ORIGINS: list = os.getenv(
         "ALLOWED_ORIGINS",

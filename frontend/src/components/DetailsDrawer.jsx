@@ -93,6 +93,11 @@ export default function DetailsDrawer({ cell, isDemoData, lastUpdated, temporalT
           <div className="hero-meta-col">
             <span>Confidence: <strong>{conf}</strong></span>
             <span>Updated: <strong>{updatedStr}</strong></span>
+            {Array.isArray(cell.probability_interval) && (
+              <span>
+                Range: <strong>{Math.round(cell.probability_interval[0] * 100)}–{Math.round(cell.probability_interval[1] * 100)}%</strong> uncertainty estimate (limited data)
+              </span>
+            )}
           </div>
         </div>
       </div>
