@@ -1,0 +1,57 @@
+event_id,source_url,http_status,mentions_location,mentions_year,audit_status,flagged_for_review
+WAY-2024-07-30-01,https://www.landslides.org/report/mundakkai-landslide-wayanad/,200,true,true,confirmed,false
+WAY-2019-08-08-01,https://ndrf.mha.gov.in/en/operations/landslide-kerala-2019.html,200,true,true,confirmed,false
+NIL-2019-08-08-01,https://timesofindia.indiatimes.com/city/chennai/avalanche-near-ooty-receives-820mm-rainfall-in-24-hours/articleshow/70588334.cms,403,false,false,unverified (unreachable),true
+NIL-2022-08-18-01,https://bhusanket.gsi.gov.in/Output/LS_Incidence_Report/2022/Landslides%20in%20Gudalur%20Taluk%2C%20Nilgiri%20District%2C%20Tamil%20Nadu%20on%2018.th%20August%202022.pdf,403,false,false,unverified (unreachable),true
+CHN-2023-12-03-01,https://www.gdacs.org/report.aspx?eventtype=FL&eventid=1102372,unreachable,false,false,unverified (unreachable),true
+CHN-2023-12-04-01,https://internal.imd.gov.in/press_release/20231204_pr_2671.pdf,404,false,false,unverified (unreachable),true
+GSI-NIL-2009-01,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2016-02,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-03,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-04,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-05,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-06,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-07,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-08,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-09,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-10,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-11,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-12,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-13,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-14,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-15,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-16,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-17,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-18,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-19,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-20,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-21,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-22,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-23,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-24,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-NIL-2020-25,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2015-26,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2015-27,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2015-28,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2015-29,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2015-30,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2015-31,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2016-32,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2016-33,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2016-34,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-35,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-36,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-37,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-38,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-39,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-40,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-41,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-42,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-43,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-44,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-45,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-46,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-47,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-48,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-49,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false
+GSI-WAY-2018-50,https://yashveeeeeeer.github.io/india-geodata/datasets/env-landslides/,200,false,false,needs_review (location/year not found),false

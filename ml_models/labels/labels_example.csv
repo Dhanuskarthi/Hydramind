@@ -1,0 +1,4 @@
+event_id,date,lat,lon,district,location_precision,hazard,source_name,source_url,access_date,verified,evidence_note,is_example
+EXAMPLE-001,2019-08-09,11.4064,76.6932,Nilgiris,district,landslide,Example News Placeholder,https://example.org/nilgiris-2019,2026-12-19,yes,EXAMPLE ROW ONLY - excluded from all evaluations,true
+EXAMPLE-002,2023-11-23,11.3530,76.7959,Nilgiris,taluk,landslide,Example Report Placeholder,https://example.org/coonoor-2023,2026-12-19,yes,EXAMPLE ROW ONLY - excluded from all evaluations,true
+EXAMPLE-003,2024-07-30,11.5000,76.1300,Wayanad,village,flood,Example Flood Placeholder,https://example.org/wayanad-2024,2026-12-19,yes,EXAMPLE ROW ONLY - excluded from all evaluations,true

@@ -29,9 +29,10 @@ jobs:
           pip install -r requirements-dev.txt
       - name: Lint & syntax check
         run: |
-          ruff check app tests
+          ruff check app tests ../scripts
           ruff format --check app/utils/cache.py app/services/data_quality.py app/services/river_service.py app/services/routing_service.py
           python -m py_compile app/main.py app/config.py app/routers/predict.py app/routers/alerts.py
+          python ../scripts/check_feature_flags.py
       - name: Run pytest
         run: pytest -v
 

@@ -4,7 +4,8 @@
     "w_xgb": 1.0,
     "selected_on": "synthetic_validation (Jul 26 - Aug 12, 2024)",
     "weights_source": "validation_selected_synthetic",
-    "label_provenance": "SYNTHETIC (rule-derived proxy)"
+    "label_provenance": "SYNTHETIC (rule-derived proxy)",
+    "production_policy": "Kept XGBoost-only (0.00/1.00) because real test split has < 5 positives."
   },
   "real_data_weights_candidate": {
     "w_lstm": 0.0,
@@ -14,5 +15,5 @@
     "informational_only": true,
     "note": "Informational only \u2014 not used in production because selection is based on 1 validation positives."
   },
-  "generated_at": "2026-12-07T18:04:39.319765+00:00"
+  "generated_at": "2026-12-19T19:55:02.846923+00:00"
 }

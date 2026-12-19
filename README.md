@@ -38,7 +38,7 @@ Traditional flood models fail frontline emergency workers because:
 **Headline Claim:** *A working open-data pipeline and UI; models trained on synthetic labels do not yet transfer to real events; measured gap and plan to close it.*
 
 **HydraMind** is a research prototype for district-level flood and landslide risk mapping (`Vercel` serves the React/Vite UI; `Render` serves the native Python FastAPI API). By combining open-access terrain/hydrology layers (SRTM DEM, OpenStreetMap) and live weather telemetry (Open-Meteo) with calibrated **XGBoost** (`1.00` weight), **Keras LSTM** (`0.00` weight, informational rainfall trend), and optional **PyTorch U-Net** (disabled when weights are absent), HydraMind provides:
-* **Clean, Accessible UI (`docs/screenshots/README_round6.md`)**: Light theme default + Dark theme toggle, 5-step colour-blind-safe palette with icons/labels, collapsible left layers/legend panel, right cell-details drawer (mobile bottom sheet), `0` `axe-core` accessibility violations, and lazy-loaded modals (`367.92 kB` main JS).
+* **Clean, Accessible UI (`docs/screenshots/README_round6.md`)**: Light theme default + Dark theme toggle, `EN / தமிழ்` static UI toggle (`docs/I18N_NOTES.md`), 5-step colour-blind-safe palette with icons/labels, collapsible left layers/legend panel, right cell-details drawer (mobile bottom sheet), in-app `FeedbackModal`, `0` `axe-core` accessibility violations, and lazy-loaded modals (`370.29 kB` main JS).
 * **Multi-District Grid Cache**: Precomputed `150m` adaptive vector grids for **The Nilgiris** and **Wayanad** (plus **Chennai** support; unsupported districts rejected with `400`).
 * **Calibrated & Explainable AI**: Platt-calibrated probabilities, `HIGH/MEDIUM/LOW` confidence tags, per-cell **TreeSHAP** plain-language drivers, and `/api/v1/history` SQLite sparkline.
 * **Honest Model & Source Observability**: `/api/v1/model-status`, single-click **Details & Data Provenance** popover (`SAMPLE DATA` / `Waking server` / `LIVE`), and SQLite alert approve/reject + audit log (`Dispatch is not enabled (prototype)`).
@@ -331,6 +331,18 @@ HydraMind includes pre-configured `vercel.json` files for zero-configuration, in
    - If omitted, Vercel automatically proxies `/api/*` to the backend via edge rewrites.
 4. **Deploy**:
    - Click **Deploy**. Your dashboard will be live worldwide in seconds on Vercel's global CDN!
+
+### v1.3 Feature Flags & Defaults (`backend/app/config.py`)
+
+| Flag / Env Var | Default | Purpose |
+|---|---|---|
+| `ENABLE_ALERT_DISPATCH` | `false` | Keeps external alert dispatch disabled (draft/approve/reject audit only) |
+| `REQUIRE_TWO_PERSON_APPROVAL` | `false` | Enforces `drafter != approver` when approving drafted alerts |
+| `STACKING_ENABLED` | `false` | Experimental LSTM-into-XGBoost stacking (kept off until `>= 5` real test positives) |
+| `UNET_ENABLED` | `false` | Optional CPU U-Net mask preview (`ml_models/unet/`); disabled without trained weights |
+| `UNCERTAINTY_ENABLED` | `false` | Exposes calibrated split-conformal `probability_interval` (`conformal.json`; returns `"not calibrated"` if `n < 50`) |
+| `ENABLE_BACKGROUND_REFRESH` | `true` | Periodic background weather/grid cache refresh |
+| `DATABASE_URL` | `""` (unset) | Optional PostgreSQL URL; defaults to local SQLite (`storage_mode: "ephemeral"`) |
 
 ---
 

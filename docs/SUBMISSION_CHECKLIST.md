@@ -16,7 +16,7 @@
 - **0:30 – 1:15 (Layers, Legend & Details Drawer):** Expand **⚙ Layers & Legend** and click the gradient bar (5 colour-blind-safe steps with icons/labels). Click a cell to open **DetailsDrawer** showing Platt-calibrated probability, `confidence_tag`, top 3 plain-language SHAP factors, indicative depth/surge, and `Rainfall trend (informational, not in score)`.
 - **1:15 – 2:00 (Summary, Alerts & Archive):** Open **Summary** (indicative estimates + `AlertPanel` with `Dispatch is not enabled (prototype)`), then **Archive → Nilgiris 2009** (`illustrative` polygon note).
 - **2:00 – 2:45 (Simulator & Second District):** Open **Simulator**, run *Coonoor Ghat Flash Flood* against `POST /api/v1/predict/custom`, point out `weights_source: "validation_selected_synthetic"` and `calibration_applied_to: "xgboost_only"`. Switch to **Wayanad** (`1,656` precomputed cells) in search.
-- **2:45 – 3:00 (Limits, Metrics & Verification):** Open **How this was trained & limits** in the footer, cite `docs/metrics.md` (`2` verified `yes` real events, `< 5` positives guard, `1` held-out event at `93.4%`), `32 passed + 1 skipped` backend tests (without TensorFlow; `33 passed` locally with TensorFlow) + `10` frontend passing tests, and `0` `axe-core` violations (`docs/screenshots/README_round6.md`).
+- **2:45 – 3:00 (Limits, Metrics & Verification):** Open **How this was trained & limits** in the footer, cite `docs/metrics.md` (`2` verified `yes` real events, `< 5` positives guard, `1` held-out event at `93.4%`), `59 passed + 2 skipped` backend tests (without TensorFlow/Postgres; `60 passed` locally with TensorFlow) + `11` frontend passing tests, and `0` `axe-core` violations (`docs/screenshots/README_round6.md`).
 
 ---
 

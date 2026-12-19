@@ -54,3 +54,25 @@ To reduce 30–60 s Render free-tier sleep delays during viva/demo windows, conf
 1. Render's free tier provides **750 active instance-hours/month** (enough for one 24/7 service if no other free web services share the quota).
 2. A new deploy or manual restart still triggers a full cold start (~30–60 s).
 3. Keeping the container awake does **not** make SQLite persistent — a redeploy still resets ephemeral disk storage.
+
+3. **Optional Free External Postgres (Neon / Supabase):**
+   - Create a free-tier PostgreSQL project on **Neon** or **Supabase** and copy the connection string (`postgresql://user:pass@host/db?sslmode=require`).
+   - Set `DATABASE_URL` in Render Environment Variables to switch both `storage_mode` (`"persistent"`) and `feedback_storage` (`"postgres"`) without a paid Render disk.
+   - Run a migration dry-run first:
+     ```powershell
+     .\backend\venv\Scripts\python.exe scripts/migrate_sqlite_to_postgres.py --dry-run
+     ```
+   - *(SQLite remains the zero-config default when `DATABASE_URL` is unset.)*
+
+## Feedback Durability (Export Before Every Redeploy)
+
+- By default (`/health` reports `feedback_storage: "ephemeral"`), citizen/planner feedback is stored in SQLite on Render's ephemeral disk and **is lost on every redeploy or restart**.
+- **Export before every redeploy** using either:
+  1. Authenticated CSV download:
+     ```bash
+     curl -H "X-API-Key: $ALERT_API_KEY" "https://hydramind.onrender.com/api/v1/feedback/export" -o feedback_backup.csv
+     ```
+  2. Local CLI export script:
+     ```powershell
+     .\backend\venv\Scripts\python.exe scripts/export_feedback.py --out feedback_backup.csv
+     ```

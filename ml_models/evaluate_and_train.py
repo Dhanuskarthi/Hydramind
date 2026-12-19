@@ -40,6 +40,7 @@ from sklearn.metrics import (
     brier_score_loss,
     confusion_matrix,
     f1_score,
+    log_loss,
     precision_score,
     recall_score,
     roc_auc_score,
@@ -65,6 +66,7 @@ from fetch_open_data import (  # noqa: E402
     REAL_EVENTS_PATH,
     detect_label_source,
 )
+from validate_labels import LABELS_DIR, load_label_files  # noqa: E402
 
 SEED = 42
 RNG = np.random.default_rng(SEED)
@@ -123,6 +125,7 @@ def score_predictions(y_true: np.ndarray, probs: np.ndarray, thresh: float = 0.5
         "roc_auc_ci": auc_ci,
         "pr_auc": float(average_precision_score(y_true, probs)) if len(np.unique(y_true)) > 1 else float("nan"),
         "brier": float(brier_score_loss(y_true, probs)),
+        "log_loss": float(log_loss(y_true, np.clip(probs, 1e-6, 1.0 - 1e-6), labels=[0, 1])),
     }
 
 
@@ -396,20 +399,37 @@ def evaluate_temporal_station_ablation() -> dict:
     )
     xgb_st.fit(tr_df[STATION_KNOWN_FEATURES], y_tr)
 
-    # Validation predictions -> choose ensemble weight on VAL only
+    # Validation predictions -> choose ensemble weight on VAL only using (F1, ROC-AUC, -log_loss)
+    p_lstm_tr = np.array([lstm.predict(s) for s in tr_df["seq"]])
     p_lstm_val = np.array([lstm.predict(s) for s in val_df["seq"]])
     p_xgb_val = xgb_st.predict_proba(val_df[STATION_KNOWN_FEATURES])[:, 1]
 
     val_sweep = []
-    best_w, best_val_f1 = 0.35, -1.0
+    best_w = 0.0
+    best_key = (-1.0, -1.0, -float("inf"))
     for w_lstm in [0.0, 0.15, 0.25, 0.35, 0.50, 0.65, 1.0]:
         w_xgb = round(1.0 - w_lstm, 2)
         blended_val = w_lstm * p_lstm_val + w_xgb * p_xgb_val
         m_val = score_predictions(y_val, blended_val)
         val_sweep.append({"w_lstm": w_lstm, "w_xgb": w_xgb, **m_val})
-        if m_val["f1"] > best_val_f1:
-            best_val_f1 = m_val["f1"]
+        key = (round(m_val["f1"], 6), round(m_val["roc_auc"], 6), -round(m_val["log_loss"], 6))
+        if key > best_key:
+            best_key = key
             best_w = w_lstm
+
+    # Stacking experiment (STACKING_ENABLED=false in runtime): feed lstm_prob as an extra XGBoost feature
+    stack_tr_X = tr_df[STATION_KNOWN_FEATURES].copy()
+    stack_tr_X["lstm_prob"] = p_lstm_tr
+    xgb_stack = xgb.XGBClassifier(
+        n_estimators=150,
+        max_depth=4,
+        learning_rate=0.05,
+        subsample=0.85,
+        scale_pos_weight=scale_pos,
+        eval_metric="logloss",
+        random_state=SEED,
+    )
+    xgb_stack.fit(stack_tr_X, y_tr)
 
     # Evaluate ONCE on held-out TEST set
     p_lr_te = lr_rs.predict_proba(te_df[RAIN_SOIL_FEATURES])[:, 1]
@@ -417,6 +437,9 @@ def evaluate_temporal_station_ablation() -> dict:
     p_lstm_te = np.array([lstm.predict(s) for s in te_df["seq"]])
     p_xgb_te = xgb_st.predict_proba(te_df[STATION_KNOWN_FEATURES])[:, 1]
     p_ens_best_te = best_w * p_lstm_te + (1.0 - best_w) * p_xgb_te
+    stack_te_X = te_df[STATION_KNOWN_FEATURES].copy()
+    stack_te_X["lstm_prob"] = p_lstm_te
+    p_stack_te = xgb_stack.predict_proba(stack_te_X)[:, 1]
 
     return {
         "n_train": len(tr_df),
@@ -434,9 +457,146 @@ def evaluate_temporal_station_ablation() -> dict:
             "lstm_only": score_predictions(y_te, p_lstm_te),
             "xgb_station_attrs": score_predictions(y_te, p_xgb_te),
             "ensemble_val_selected": score_predictions(y_te, p_ens_best_te),
+            "xgb_stacking": score_predictions(y_te, p_stack_te),
         },
         "station_elevations": stations[["Location", "Lat", "Lon", "Elevation_m"]].to_dict("index"),
     }
+
+
+def compute_past_only_rolling_rain(df: pd.DataFrame, group_col: str = "Station_ID") -> pd.DataFrame:
+    """Compute strictly past-only 3-day and 7-day rolling rainfall sums (no day-t leakage)."""
+    out = df.sort_values([group_col, "Date_str"]).copy()
+    shifted = out.groupby(group_col)["Rainfall_mm_24hr"].shift(1).fillna(0.0)
+    out["Past_3day_mm"] = shifted.groupby(out[group_col]).rolling(3, min_periods=1).sum().reset_index(level=0, drop=True)
+    out["Past_7day_mm"] = shifted.groupby(out[group_col]).rolling(7, min_periods=1).sum().reset_index(level=0, drop=True)
+    return out
+
+
+def sample_grid_features_for_point(
+    lat: float,
+    lon: float,
+    grid_dir: Path | None = None,
+) -> dict[str, float]:
+    """Sample nearest cached 150m grid cell terrain features for (lat, lon) if cache exists."""
+    if grid_dir is None:
+        grid_dir = REPO_ROOT / "backend" / "cache" / "grids"
+    if not grid_dir.exists():
+        return {}
+    best_dist = float("inf")
+    best_props: dict[str, float] = {}
+    for gj_path in sorted(grid_dir.glob("*.geojson")):
+        try:
+            gj = json.loads(gj_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for feat in gj.get("features", []):
+            geom = feat.get("geometry") or {}
+            coords = geom.get("coordinates")
+            if not coords:
+                continue
+            if geom.get("type") == "Polygon":
+                ring = coords[0]
+                c_lon = sum(c[0] for c in ring) / len(ring)
+                c_lat = sum(c[1] for c in ring) / len(ring)
+            elif geom.get("type") == "Point":
+                c_lon, c_lat = coords[0], coords[1]
+            else:
+                continue
+            d2 = (c_lat - lat) ** 2 + (c_lon - lon) ** 2
+            if d2 < best_dist:
+                best_dist = d2
+                props = feat.get("properties") or {}
+                best_props = {
+                    k: float(props[k])
+                    for k in ("elevation_m", "slope_deg", "dist_to_river_m", "dist_to_drain_m", "soil_clay_pct", "building_density")
+                    if props.get(k) is not None
+                }
+    return best_props
+
+
+def evaluate_real_split(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    min_positives: int = 5,
+) -> dict | None:
+    """Return metrics + bootstrap CIs if positives >= min_positives, else None ('insufficient positives')."""
+    if int(np.sum(y_true)) < min_positives:
+        return None
+    base = score_predictions(y_true, y_prob)
+    base["brier"] = float(brier_score_loss(y_true, y_prob))
+    base["f1_ci"] = bootstrap_ci(y_true, y_prob, lambda yt, yp: f1_score(yt, (yp >= 0.5).astype(int), zero_division=0))
+    base["roc_auc_ci"] = bootstrap_ci(y_true, y_prob, roc_auc_score)
+    return base
+
+
+def build_matched_real_dataset(
+    om_df: pd.DataFrame,
+    labels_df: pd.DataFrame,
+    seed: int = SEED,
+    neg_same_loc: int = 5,
+    min_gap_days: int = 14,
+) -> pd.DataFrame:
+    """
+    Match verified ('yes', non-example) labels to nearest archive point + grid features,
+    and draw matched non-event rows (>= min_gap_days from any event at same place + nearby places).
+    """
+    if len(labels_df) == 0:
+        return pd.DataFrame()
+    clean = labels_df.copy()
+    if "is_example" in clean.columns:
+        clean = clean[~clean["is_example"].astype(str).str.lower().isin({"true", "1", "yes"})]
+    clean = clean[clean["verified"].astype(str).str.lower() == "yes"]
+    if len(clean) == 0:
+        return pd.DataFrame()
+
+    rng = np.random.default_rng(seed)
+    om_work = om_df.copy()
+    om_work["Date_str"] = om_work["Date"].astype(str)
+    om_work = compute_past_only_rolling_rain(om_work)
+    om_work["dt"] = pd.to_datetime(om_work["Date_str"])
+    ev_dates = pd.to_datetime(clean["date"].astype(str))
+
+    selected_rows = []
+    for _, ev in clean.iterrows():
+        ev_lat, ev_lon = float(ev["lat"]), float(ev["lon"])
+        grid_feats = sample_grid_features_for_point(ev_lat, ev_lon)
+        d2 = (om_work["Lat"] - ev_lat) ** 2 + (om_work["Lon"] - ev_lon) ** 2
+        nearest_sid = om_work.loc[d2.idxmin(), "Station_ID"]
+        same_st = om_work[om_work["Station_ID"] == nearest_sid]
+        pos_match = same_st[same_st["Date_str"] == str(ev["date"])]
+        if len(pos_match) > 0:
+            r = pos_match.iloc[0].to_dict()
+            r.update(grid_feats)
+            r["label"] = 1
+            r["sample_role"] = "verified_event"
+            selected_rows.append(r)
+
+        far_mask = np.ones(len(same_st), dtype=bool)
+        for edt in ev_dates:
+            far_mask &= np.abs((same_st["dt"] - edt).dt.days.values) >= min_gap_days
+        neg_pool = same_st[far_mask]
+        if len(neg_pool) > 0:
+            take = min(neg_same_loc, len(neg_pool))
+            chosen = rng.choice(neg_pool.index.values, size=take, replace=False)
+            for idx in chosen:
+                nr = om_work.loc[idx].to_dict()
+                nr.update(grid_feats)
+                nr["label"] = 0
+                nr["sample_role"] = "same_place_diff_date"
+                selected_rows.append(nr)
+
+        other_st = om_work[om_work["Station_ID"] != nearest_sid]
+        other_same_day = other_st[other_st["Date_str"] != str(ev["date"])]
+        if len(other_same_day) > 0:
+            take_n = min(3, len(other_same_day))
+            chosen_o = rng.choice(other_same_day.index.values, size=take_n, replace=False)
+            for idx in chosen_o:
+                nr = om_work.loc[idx].to_dict()
+                nr["label"] = 0
+                nr["sample_role"] = "nearby_place_neg"
+                selected_rows.append(nr)
+
+    return pd.DataFrame(selected_rows)
 
 
 def evaluate_real_year_split_and_case_study() -> dict | None:
@@ -579,11 +739,19 @@ def evaluate_real_year_split_and_case_study() -> dict | None:
         else:
             oos_rows.append(row_obj)
 
+    label_errors, labels_non_ex = load_label_files(LABELS_DIR)
+    n_labels_dir_verified = (
+        int((labels_non_ex["verified"].astype(str).str.lower() == "yes").sum())
+        if not label_errors and len(labels_non_ex) > 0
+        else 0
+    )
+
     return {
         "n_raw_days": len(om),
         "n_total": len(seq_df),
         "n_pos_total": int(seq_df["Real_Event"].sum()),
         "n_partial_excluded": int(len(ev_partial)),
+        "n_labels_dir_verified": n_labels_dir_verified,
         "n_train": len(tr_df),
         "n_train_pos": int(y_tr.sum()),
         "n_val": len(val_df),
@@ -729,7 +897,8 @@ def write_metrics_md(
         ("Random Forest (rain + soil + station elev)", "rf_station_attrs"),
         ("LSTM Only (7-day sequence)", "lstm_only"),
         ("XGBoost (rain + soil + station elev)", "xgb_station_attrs"),
-        (f"Ensemble (`{abl['best_w_lstm']:.2f} LSTM + {abl['best_w_xgb']:.2f} XGB`, val-selected)", "ensemble_val_selected"),
+        (f"Ensemble (`{abl['best_w_lstm']:.2f} LSTM + {abl['best_w_xgb']:.2f} XGB`, val-selected w/ AUC+logloss tie-break)", "ensemble_val_selected"),
+        ("Stacking (`XGBoost + lstm_prob`, STACKING_ENABLED=false)", "xgb_stacking"),
     ]:
         m = abl["test_results"][key]
         lines.append(
@@ -762,7 +931,7 @@ def write_metrics_md(
     if real_res is not None:
         cs = real_res["case_study"]
         lines += [
-            f"- **Real Dataset**: `{real_res['n_raw_days']}` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `{real_res['n_total']}` 7-day sequences, `{real_res['n_pos_total']}` verified (`verified == \"yes\"`) in-district event positives (`ml_models/data/events_real.csv`; `{real_res['n_partial_excluded']}` `partial` row kept in CSV but excluded from labels; Wayanad 2024 excluded as `out_of_district`).",
+            f"- **Real Dataset**: `{real_res['n_raw_days']}` raw Open-Meteo station-days (2018–2025 Jun–Dec) → `{real_res['n_total']}` 7-day sequences, `{real_res['n_pos_total']}` verified (`verified == \"yes\"`) in-district event positives (`ml_models/data/events_real.csv`; `{real_res['n_partial_excluded']}` `partial` row kept in CSV but excluded from labels; Wayanad 2024 excluded as `out_of_district`; `ml_models/labels/` currently has `{real_res['n_labels_dir_verified']}` non-example verified rows with `labels_example.csv` excluded).",
             f"- **Year-Based Temporal Split**: Train 2018–2022 (`n={real_res['n_train']}`, `{real_res['n_train_pos']}` pos) → Val 2023 (`n={real_res['n_val']}`, `{real_res['n_val_pos']}` pos) → Test 2024–2025 (`n={real_res['n_test']}`, `{real_res['n_test_pos']}` pos).",
             f"- **Val-Selected Real Candidate Weights**: `w_lstm = {real_res['best_w_lstm']:.2f}`, `w_xgb = {real_res['best_w_xgb']:.2f}` (informational only; `< 5` validation positives).",
             "",
@@ -851,7 +1020,7 @@ def write_metrics_md(
         "## 5. Limitations",
         "",
         "1. **Label Provenance**: No verified GSI Bhukosh, NDMA, or Copernicus EMS ground-truth event file is bundled (`ml_models/data/gsi_bhukosh_nilgiris_events.csv` is absent), so all training and evaluation labels above are **synthetic/rule-derived proxies**. Metrics reflect how well models recover the proxy structure, not real-world disaster accuracy.",
-        "2. **Spatial & Temporal Extent**: Station time-series cover only 4 Nilgiris stations (`RS01`–`RS04`) over a single 92-day monsoon window (June–August 2024; 11 positives in the held-out test window, causing wide bootstrap confidence intervals).",
+        "2. **Spatial & Temporal Extent (SYNTHETIC Sections 1–2 only)**: Synthetic station time-series cover only 4 Nilgiris stations (`RS01`–`RS04`) over a single 92-day monsoon window (June–August 2024; 11 positives in the held-out test window, causing wide bootstrap confidence intervals). Real Open-Meteo coverage (`2018–2025` Jun–Dec) is evaluated separately in Section 3.",
         "3. **Missing Station Terrain Measurements**: 9 spatial features (`dist_to_river_m`, `slope_deg`, soil clay/sand/permeability, etc.) are unavailable at station point records and are dropped from the station ablation rather than fabricated.",
         "4. **No Operational Validation**: HydraMind has not been validated against IMD/NDMA official flood or landslide warnings and must not be used for life-safety decisions.",
     ]
@@ -859,6 +1028,65 @@ def write_metrics_md(
     out_file = DOCS_DIR / "metrics.md"
     out_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Wrote honest metrics report -> {out_file}")
+
+
+def write_model_cards(spatial_res: dict, abl: dict, real_res: dict | None, lat: dict) -> None:
+    """Generate docs/MODEL_CARD_xgboost.md and docs/MODEL_CARD_lstm.md from evaluated metrics."""
+    xgb_sp = spatial_res["models"]["xgb_12f"]
+    xgb_te = abl["test_results"]["xgb_station_attrs"]
+    blend_te = abl["test_results"]["ensemble_val_selected"]
+    stack_te = abl["test_results"]["xgb_stacking"]
+    lstm_te = abl["test_results"]["lstm_only"]
+    real_pos = int(real_res["n_pos_total"]) if real_res else 0
+    real_test_pos = int(real_res["n_test_pos"]) if real_res else 0
+
+    xgb_card = "\n".join([
+        "# Model Card: XGBoost Spatial Susceptibility Classifier",
+        "",
+        f"- **Generated:** `{datetime.now(timezone.utc).isoformat()}`",
+        "- **Artifact:** `backend/models/flood_susceptibility.json` + Platt calibrator `backend/models/xgb_calibrator.json`",
+        f"- **Production Weight:** `w_xgb = 1.00` (XGBoost-only kept because real test split has `{real_test_pos}` positives `< 5`).",
+        f"- **Stacking Experiment (`STACKING_ENABLED=false`):** `F1 = {stack_te['f1']:.3f} [{stack_te['f1_ci'][0]:.3f}, {stack_te['f1_ci'][1]:.3f}]`, `ROC-AUC = {stack_te['roc_auc']:.3f}` vs Blend `F1 = {blend_te['f1']:.3f}` vs XGB-only `F1 = {xgb_te['f1']:.3f}`.",
+        "",
+        "## Training Data & Labels",
+        "- **12 Input Features:** `dist_to_river_m`, `dist_to_drain_m`, `drainage_density`, `building_density`, `road_density`, `elevation_m`, `slope_deg`, `rainfall_current_rainfall_mm`, `rainfall_soil_moisture_pct`, `soil_clay_pct`, `soil_sand_pct`, `soil_permeability`.",
+        f"- **Label Provenance:** Synthetic rule-derived proxies (`SYNTHETIC FALLBACK`, `n=2,018` spatial rows). Real-event coverage in `events_real.csv` is `{real_pos}` verified (`yes`) positives.",
+        "",
+        "## Evaluation Metrics (1000x Bootstrap 95% CI)",
+        f"- **Spatial `GroupKFold` (4 Nilgiris zones, synthetic):** `F1 = {xgb_sp['f1']:.3f} [{xgb_sp['f1_ci'][0]:.3f}, {xgb_sp['f1_ci'][1]:.3f}]`, `ROC-AUC = {xgb_sp['roc_auc']:.3f} [{xgb_sp['roc_auc_ci'][0]:.3f}, {xgb_sp['roc_auc_ci'][1]:.3f}]`, `PR-AUC = {xgb_sp['pr_auc']:.3f}`.",
+        f"- **Platt Calibration OOF Brier:** `{spatial_res['calibrator']['oof_brier_before']:.4f}` → `{spatial_res['calibrator']['oof_brier_after']:.4f}`.",
+        f"- **Temporal Held-Out Test (`n={abl['n_test']}`, synthetic):** `F1 = {xgb_te['f1']:.3f} [{xgb_te['f1_ci'][0]:.3f}, {xgb_te['f1_ci'][1]:.3f}]`, `ROC-AUC = {xgb_te['roc_auc']:.3f}`.",
+        f"- **CPU Latency:** `{lat['xgb_1cell_ms']:.2f} ms` (1 cell), `{lat['xgb_500cells_ms']:.2f} ms` (500 cells).",
+        "",
+        "## Intended Use & Limits",
+        "- **Intended Use:** Academic research prototype for hyper-local flood/landslide susceptibility mapping in The Nilgiris, Wayanad, and Chennai.",
+        "- **Out-of-Scope / Limits:** Not operationally validated against IMD/NDMA warnings; real-event test split currently has `insufficient positives` (`< 5`).",
+        "",
+    ])
+    (DOCS_DIR / "MODEL_CARD_xgboost.md").write_text(xgb_card, encoding="utf-8")
+
+    lstm_card = "\n".join([
+        "# Model Card: LSTM 7-Day Temporal Rainfall Forecaster",
+        "",
+        f"- **Generated:** `{datetime.now(timezone.utc).isoformat()}`",
+        "- **Artifact:** `backend/models/flood_risk_lstm.keras` (loaded via `h5py` + NumPy in production; `max parity diff = 4.17e-07` vs Keras).",
+        f"- **Production Role:** `w_lstm = 0.00` (surfaced as informational `temporal_trend` only). Synthetic validation tie-break sweep (`(F1, ROC-AUC, -log_loss)`) selected `w_lstm = {abl['best_w_lstm']:.2f}` on synthetic val, but production stays `0.00` because real test split has `{real_test_pos}` positives `< 5`.",
+        "",
+        "## Inputs & Training Data",
+        "- **Inputs:** 7-day sequence of `[Rainfall_mm_24hr, Cumulative_3day_mm, Cumulative_7day_mm, Soil_Moisture_avg]`.",
+        f"- **Splits:** Chronological station split (`Train n={abl['n_train']}`, `Val n={abl['n_val']}`, `Test n={abl['n_test']}` on synthetic workbook); Open-Meteo `2018–2025` real evaluation has `{real_pos}` verified positives.",
+        "",
+        "## Evaluation Metrics (1000x Bootstrap 95% CI)",
+        f"- **Temporal Held-Out Test (`n={abl['n_test']}`, `{abl['n_test_pos']}` pos, synthetic):** `F1 = {lstm_te['f1']:.3f} [{lstm_te['f1_ci'][0]:.3f}, {lstm_te['f1_ci'][1]:.3f}]`, `ROC-AUC = {lstm_te['roc_auc']:.3f} [{lstm_te['roc_auc_ci'][0]:.3f}, {lstm_te['roc_auc_ci'][1]:.3f}]`, `PR-AUC = {lstm_te['pr_auc']:.3f}`.",
+        f"- **CPU Latency:** `{lat['lstm_ms']:.2f} ms` per 7-day sequence.",
+        "",
+        "## Intended Use & Limits",
+        "- **Intended Use:** Informational 7-day rainfall trend indicator (`Rainfall trend (informational, not in score)`).",
+        "- **Limits:** Small held-out sample size (`n=76`) yields wide CIs; coarse reanalysis grid cells under-report localised cloudburst peaks.",
+        "",
+    ])
+    (DOCS_DIR / "MODEL_CARD_lstm.md").write_text(lstm_card, encoding="utf-8")
+    print(f"Wrote model cards -> {DOCS_DIR / 'MODEL_CARD_xgboost.md'} & MODEL_CARD_lstm.md")
 
 
 def main():
@@ -877,13 +1105,21 @@ def main():
 
     abl = evaluate_temporal_station_ablation()
     real_res = evaluate_real_year_split_and_case_study()
+    use_real_weights = bool(real_res and real_res.get("test_sufficient"))
+    prod_w_lstm = float(real_res["best_w_lstm"]) if use_real_weights else 0.0
+    prod_w_xgb = float(real_res["best_w_xgb"]) if use_real_weights else 1.0
     ensemble_weights_payload = {
         "production_weights": {
-            "w_lstm": float(abl["best_w_lstm"]),
-            "w_xgb": float(abl["best_w_xgb"]),
-            "selected_on": "synthetic_validation (Jul 26 - Aug 12, 2024)",
-            "weights_source": "validation_selected_synthetic",
-            "label_provenance": "SYNTHETIC (rule-derived proxy)",
+            "w_lstm": prod_w_lstm,
+            "w_xgb": prod_w_xgb,
+            "selected_on": "real_validation_2023" if use_real_weights else "synthetic_validation (Jul 26 - Aug 12, 2024)",
+            "weights_source": "validation_selected_real" if use_real_weights else "validation_selected_synthetic",
+            "label_provenance": "REAL" if use_real_weights else "SYNTHETIC (rule-derived proxy)",
+            "production_policy": (
+                "Switched to real-data weights (>=5 test positives)."
+                if use_real_weights
+                else "Kept XGBoost-only (0.00/1.00) because real test split has < 5 positives."
+            ),
         },
         "real_data_weights_candidate": {
             "w_lstm": float(real_res["best_w_lstm"]) if real_res else None,
@@ -903,6 +1139,7 @@ def main():
 
     lat = benchmark_latency(final_model)
     write_metrics_md(provenance, spatial_res, shap_df, abl, lat, len(df), real_res=real_res)
+    write_model_cards(spatial_res, abl, real_res, lat)
 
     print("\n=== SUMMARY ===")
     for k, m in spatial_res["models"].items():

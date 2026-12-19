@@ -188,3 +188,45 @@ def test_submission_checklist_matches_test_counts_json():
         f"Backend CI count {b['passed_without_tf']} missing from docs/SUBMISSION_CHECKLIST.md"
     )
     assert str(f["passed"]) in checklist, f"Frontend count {f['passed']} missing from docs/SUBMISSION_CHECKLIST.md"
+
+
+def test_model_cards_and_feature_flags_consistent():
+    metrics_text = (REPO_ROOT / "docs" / "metrics.md").read_text(encoding="utf-8")
+    m = re.search(r"n real positives = (\d+)", metrics_text)
+    assert m is not None
+    n_pos = m.group(1)
+
+    xgb_card = (REPO_ROOT / "docs" / "MODEL_CARD_xgboost.md").read_text(encoding="utf-8")
+    lstm_card = (REPO_ROOT / "docs" / "MODEL_CARD_lstm.md").read_text(encoding="utf-8")
+    assert "w_xgb = 1.00" in xgb_card
+    assert f"`{n_pos}` verified" in xgb_card
+    assert "w_lstm = 0.00" in lstm_card
+    assert f"`{n_pos}` verified" in lstm_card
+
+    readme_text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    for flag in (
+        "ENABLE_ALERT_DISPATCH",
+        "REQUIRE_TWO_PERSON_APPROVAL",
+        "STACKING_ENABLED",
+        "UNET_ENABLED",
+        "UNCERTAINTY_ENABLED",
+    ):
+        assert flag in readme_text, f"Feature flag {flag} missing from README.md"
+
+
+def test_thresholds_conformal_and_transfer_docs_parity():
+    import json
+
+    th = json.loads((REPO_ROOT / "backend" / "models" / "risk_thresholds.json").read_text(encoding="utf-8"))
+    assert th["tuned"] is False
+    assert th["n_positives"] < 20
+
+    conf = json.loads((REPO_ROOT / "backend" / "models" / "conformal.json").read_text(encoding="utf-8"))
+    assert conf["n_calibration"] >= 50
+    assert "synthetic" in conf["label_provenance"].lower()
+
+    ver_text = (REPO_ROOT / "docs" / "FINAL_VERIFICATION_v1.3.md").read_text(encoding="utf-8")
+    assert "conformal.json" in ver_text
+
+    transfer_text = (REPO_ROOT / "docs" / "TRANSFER_REPORT.md").read_text(encoding="utf-8")
+    assert "insufficient_target_labels" in transfer_text
