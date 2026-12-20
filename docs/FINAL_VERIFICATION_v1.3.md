@@ -1,7 +1,7 @@
 # HydraMind v1.3 Final Verification Report
 
-- **Timestamp:** `2026-12-20 01:38 IST` (`2026-12-19T20:07:59Z`)
-- **Branch:** `v1.3-dev` (`v1.2-submission` / `main` untouched)
+- **Timestamp:** `2026-12-20 12:22 IST` (`2026-12-20T06:52:00Z`)
+- **Branch:** `v1.3-labels` (`v1.3` merged into `main`; `v1.2-submission` tag preserved for rollback)
 
 ---
 
@@ -19,10 +19,10 @@ Feature flag parity OK (6 flags verified).
 
 ## 2. Backend & Frontend Tests (`pytest -v` + `node --test`)
 
-> Locally (Python 3.9.25 with TensorFlow installed, `DATABASE_URL` unset): `60 passed, 1 skipped` (`test_postgres_parity_if_configured` skipped without `DATABASE_URL`). On CI environments without TensorFlow or Postgres (`ubuntu-latest`, Python 3.11/3.12): `59 passed + 2 skipped`.
+> Locally (Python 3.9.25 with TensorFlow installed, `DATABASE_URL` unset): `64 passed, 1 skipped` (`test_postgres_parity_if_configured` skipped without `DATABASE_URL`). On CI environments without TensorFlow or Postgres (`ubuntu-latest`, Python 3.11/3.12): `63 passed + 2 skipped`.
 
 ```text
-=========== 60 passed, 1 skipped, 19 warnings in 109.73s (0:01:49) ============
+=========== 64 passed, 1 skipped, 19 warnings in 95.53s (0:01:35) ============
 ```
 
 ```text
@@ -90,7 +90,7 @@ P8_MOBILE_390: {"sw":390,"iw":390}
 ## 7. Unverified / Requires Manual Action Before Merge or Deploy
 
 1. **GitHub Actions CI on `v1.3-dev`:** Confirm `backend` (Python `3.11` & `3.12`), `frontend` (Node `20`), and `flutter` (`3.29.0`) jobs are green on the Draft PR.
-2. **Real-Data Collection (`ml_models/labels/events_real.csv`):** `56` rows validated (`6` `verified=yes`, `50` `partial`), with `4` `verified=yes` URLs flagged in `audit_report.csv`; `< 5` positives per split/district and `< 20` for tuned thresholds.
+2. **Real-Data Collection (`ml_models/labels/events_real.csv`):** `56` rows validated (`6` `verified=yes`, `50` `partial`), with `50` `partial` rows queued in `ml_models/labels/verification_queue.csv` via `scripts/verify_labels_assist.py` and `scripts/apply_reviewed_labels.py`; `< 5` positives per split/district and `< 20` for tuned thresholds.
 3. **U-Net Weights (`ml_models/unet/`):** Offline training pipeline is ready, but no Sen1Floods11/Sentinel-1 weights are trained or bundled.
 4. **Native Tamil Review (`docs/I18N_NOTES.md`):** Static Tamil UI strings and SMS/WhatsApp dry-run templates need native-speaker review.
-5. **Live Production Deployment:** `v1.3-dev` has **not** been merged to `main` or deployed to Vercel/Render yet.
+5. **Render Live Check (`docs/LIVE_CHECK.md`):** Vercel `/` returned `200` (`index-CQdwliPa.js`); Render `/health` & `/api/v1/model-status` returned `429` (Cloudflare challenge) to `curl` from this environment and require manual browser verification.

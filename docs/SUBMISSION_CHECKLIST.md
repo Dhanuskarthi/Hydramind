@@ -63,3 +63,12 @@
 2. **Cold-Start Phone & Laptop Check:** Open `https://hydramind-enkn.vercel.app` on both a phone and a laptop after Render has been idle (`>= 15 min`) — verify the `SAMPLE DATA` / `Waking server` pill appears immediately over the sample map (no blank screen), then transitions to `LIVE • HH:MM IST`.
 3. **Render Health & Model Endpoints:** Confirm `https://hydramind.onrender.com/health` returns `storage_mode: "ephemeral"` and `https://hydramind.onrender.com/api/v1/model-status` shows `xgboost: "loaded"` and `lstm: "loaded"`.
 4. **Offline Backup Recording:** Keep a local 3-minute 1080p MP4 screen recording (and local `uvicorn` + `npm run dev` terminal) ready in case Wi-Fi drops during the viva.
+
+---
+
+## 7. What `v1.2` vs `v1.3` Contain
+
+| Release | Scope |
+|---|---|
+| **`v1.2-submission`** | Clean single-header Light/Dark UI (`0` `axe-core` violations), Nilgiris/Wayanad/Chennai grids, TreeSHAP + Platt calibration, honest synthetic vs `2`-event real evaluation (`< 5` guard), `33` backend + `10` frontend tests. |
+| **`v1.3` (`v1.3-labels`)** | Adds real-label workbench (`events_real.csv`: `6` `verified=yes`, `50` `partial`; `verification_queue.csv`, `verify_labels_assist.py`, `apply_reviewed_labels.py`), calibrated `conformal.json`, cost-threshold tuner (`tuned: false`), `UNET_ENABLED=false` offline pipeline, `REQUIRE_TWO_PERSON_APPROVAL=false`, `X-API-Key` feedback export + PII guard, `EN / தமிழ்` toggle (`docs/I18N_NOTES.md`), and `64` backend + `11` frontend tests. |
