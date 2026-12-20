@@ -113,7 +113,14 @@ def load_label_files(labels_dir: Path = LABELS_DIR, today: date | None = None) -
 
     frames = []
     for p in sorted(labels_dir.glob("*.csv")):
-        if p.name in {"labels_template.csv", "audit_report.csv"}:
+        if p.name in {
+            "labels_template.csv",
+            "audit_report.csv",
+            "verification_queue.csv",
+            "events_real.backup.csv",
+            "ml_labels_changes.csv",
+            "gsi_match_report.csv",
+        }:
             continue
         df_part = pd.read_csv(p)
         if len(df_part) > 0:

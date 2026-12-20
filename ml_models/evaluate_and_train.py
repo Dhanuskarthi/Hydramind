@@ -546,6 +546,8 @@ def build_matched_real_dataset(
     if "is_example" in clean.columns:
         clean = clean[~clean["is_example"].astype(str).str.lower().isin({"true", "1", "yes"})]
     clean = clean[clean["verified"].astype(str).str.lower() == "yes"]
+    if "date_precision" in clean.columns:
+        clean = clean[clean["date_precision"].astype(str).str.lower() != "year"]
     if len(clean) == 0:
         return pd.DataFrame()
 
