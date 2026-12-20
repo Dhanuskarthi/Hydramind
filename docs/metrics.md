@@ -116,9 +116,9 @@ Only `verified == "yes"` rows (`2` in-district positives across `6624` monsoon s
 
 | Operation | Measured Mean Latency |
 |---|---|
-| LSTM 7-day sequence (`NumPy/h5py`) | 1.66 ms |
-| XGBoost single cell (12 features) | 4.66 ms |
-| XGBoost 500-cell district batch | 6.18 ms |
+| LSTM 7-day sequence (`NumPy/h5py`) | 1.04 ms |
+| XGBoost single cell (12 features) | 2.37 ms |
+| XGBoost 500-cell district batch | 3.10 ms |
 
 ## 5. Limitations
 
@@ -126,3 +126,10 @@ Only `verified == "yes"` rows (`2` in-district positives across `6624` monsoon s
 2. **Spatial & Temporal Extent (SYNTHETIC Sections 1–2 only)**: Synthetic station time-series cover only 4 Nilgiris stations (`RS01`–`RS04`) over a single 92-day monsoon window (June–August 2024; 11 positives in the held-out test window, causing wide bootstrap confidence intervals). Real Open-Meteo coverage (`2018–2025` Jun–Dec) is evaluated separately in Section 3.
 3. **Missing Station Terrain Measurements**: 9 spatial features (`dist_to_river_m`, `slope_deg`, soil clay/sand/permeability, etc.) are unavailable at station point records and are dropped from the station ablation rather than fabricated.
 4. **No Operational Validation**: HydraMind has not been validated against IMD/NDMA official flood or landslide warnings and must not be used for life-safety decisions.
+
+## 6. Recommendation
+
+- **Production Ensemble Weights (`w_lstm = 0.00`, `w_xgb = 1.00`):** Keep unchanged. Although the synthetic validation sweep (`(F1, ROC-AUC, -log_loss)` tie-breaker) selected `w_lstm = 0.15` (`F1 = 0.842`, `ROC-AUC = 0.856`) and synthetic stacking achieved `F1 = 0.308`, `ROC-AUC = 0.962`, the real-data test split has `0` verified positives (`< 5`), so neither change is promoted.
+- **Risk Thresholds (`backend/models/risk_thresholds.json`):** Keep `tuned: false` (`default (not tuned)`, `0.25 / 0.45 / 0.65 / 0.85`) because verified positives (`2` in `ml_models/data/events_real.csv`, `6` across all districts in `ml_models/labels/events_real.csv`) are below the `>= 20` tuning guard.
+- **Cross-District Transfer (`docs/TRANSFER_REPORT.md`):** Remains `insufficient_target_labels` (`Nilgiris = 2`, `Wayanad = 2`, both `< 5`).
+- **Next Step:** Review the `50` `partial` GSI Bhukosh rows in `ml_models/labels/verification_queue.csv` and re-run `evaluate_and_train.py` once `>= 20` verified positives are available.

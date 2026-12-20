@@ -1,6 +1,6 @@
 # Cross-District Transfer Experiment (Nilgiris → Wayanad)
 
-- **Generated:** `2026-12-19T19:55:11.689738+00:00`
+- **Generated:** `2026-12-20T06:43:09.710279+00:00`
 - **Source District (Nilgiris) verified positives (`ml_models/labels/`):** `2`
 - **Target District (Wayanad) verified positives (`ml_models/labels/`):** `2`
 - **Status:** `insufficient_target_labels` — insufficient target positives (2 < 5) for statistical transfer evaluation.
