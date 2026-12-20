@@ -16,7 +16,7 @@
 - **0:30 – 1:15 (Layers, Legend & Details Drawer):** Expand **⚙ Layers & Legend** and click the gradient bar (5 colour-blind-safe steps with icons/labels). Click a cell to open **DetailsDrawer** showing Platt-calibrated probability, `confidence_tag`, top 3 plain-language SHAP factors, indicative depth/surge, and `Rainfall trend (informational, not in score)`.
 - **1:15 – 2:00 (Summary, Alerts & Archive):** Open **Summary** (indicative estimates + `AlertPanel` with `Dispatch is not enabled (prototype)`), then **Archive → Nilgiris 2009** (`illustrative` polygon note).
 - **2:00 – 2:45 (Simulator & Second District):** Open **Simulator**, run *Coonoor Ghat Flash Flood* against `POST /api/v1/predict/custom`, point out `weights_source: "validation_selected_synthetic"` and `calibration_applied_to: "xgboost_only"`. Switch to **Wayanad** (`1,656` precomputed cells) in search.
-- **2:45 – 3:00 (Limits, Metrics & Verification):** Open **How this was trained & limits** in the footer, cite `docs/metrics.md` (`2` verified `yes` real events, `< 5` positives guard, `1` held-out event at `93.4%`), `59 passed + 2 skipped` backend tests (without TensorFlow/Postgres; `60 passed` locally with TensorFlow) + `11` frontend passing tests, and `0` `axe-core` violations (`docs/screenshots/README_round6.md`).
+- **2:45 – 3:00 (Limits, Metrics & Verification):** Open **How this was trained & limits** in the footer, cite `docs/metrics.md` (`2` verified `yes` real events, `< 5` positives guard, `1` held-out event at `93.4%`), `63 passed + 2 skipped` backend tests (without TensorFlow/Postgres; `64 passed` locally with TensorFlow) + `11` frontend passing tests, and `0` `axe-core` violations (`docs/screenshots/README_round6.md`).
 
 ---
 
@@ -63,3 +63,12 @@
 2. **Cold-Start Phone & Laptop Check:** Open `https://hydramind-enkn.vercel.app` on both a phone and a laptop after Render has been idle (`>= 15 min`) — verify the `SAMPLE DATA` / `Waking server` pill appears immediately over the sample map (no blank screen), then transitions to `LIVE • HH:MM IST`.
 3. **Render Health & Model Endpoints:** Confirm `https://hydramind.onrender.com/health` returns `storage_mode: "ephemeral"` and `https://hydramind.onrender.com/api/v1/model-status` shows `xgboost: "loaded"` and `lstm: "loaded"`.
 4. **Offline Backup Recording:** Keep a local 3-minute 1080p MP4 screen recording (and local `uvicorn` + `npm run dev` terminal) ready in case Wi-Fi drops during the viva.
+
+---
+
+## 7. What `v1.2` vs `v1.3` Contain
+
+| Release | Scope |
+|---|---|
+| **`v1.2-submission`** | Clean single-header Light/Dark UI (`0` `axe-core` violations), Nilgiris/Wayanad/Chennai grids, TreeSHAP + Platt calibration, honest synthetic vs `2`-event real evaluation (`< 5` guard), `33` backend + `10` frontend tests. |
+| **`v1.3` (`v1.3-labels`)** | Adds real-label workbench (`events_real.csv`: `6` `verified=yes`, `50` `partial`; `verification_queue.csv`, `verify_labels_assist.py`, `apply_reviewed_labels.py`), calibrated `conformal.json`, cost-threshold tuner (`tuned: false`), `UNET_ENABLED=false` offline pipeline, `REQUIRE_TWO_PERSON_APPROVAL=false`, `X-API-Key` feedback export + PII guard, `EN / தமிழ்` toggle (`docs/I18N_NOTES.md`), and `64` backend + `11` frontend tests. |

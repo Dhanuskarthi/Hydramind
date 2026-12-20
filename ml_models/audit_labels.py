@@ -110,7 +110,15 @@ def run_label_audit(
     csv_files = sorted(
         p
         for p in labels_dir.glob("*.csv")
-        if p.name not in {"labels_template.csv", "labels_example.csv", "audit_report.csv"}
+        if p.name
+        not in {
+            "labels_template.csv",
+            "labels_example.csv",
+            "audit_report.csv",
+            "verification_queue.csv",
+            "events_real.backup.csv",
+            "ml_labels_changes.csv",
+        }
     )
     results: list[dict[str, str]] = []
     for path in csv_files:
